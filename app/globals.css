@@ -14,7 +14,6 @@
   letter-spacing: normal;
 }
 
-
 @keyframes reelgrab-progress-slide {
   from {
     transform: translateX(-120%);
@@ -24,12 +23,26 @@
   }
 }
 
+@keyframes reelgrab-progress-slide-rtl {
+  from {
+    transform: translateX(420%);
+  }
+  to {
+    transform: translateX(-120%);
+  }
+}
+
 .download-progress-indeterminate {
   animation: reelgrab-progress-slide 1.4s ease-in-out infinite;
 }
 
+:root[dir='rtl'] .download-progress-indeterminate {
+  animation-name: reelgrab-progress-slide-rtl;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .download-progress-indeterminate {
+  .download-progress-indeterminate,
+  :root[dir='rtl'] .download-progress-indeterminate {
     animation: none;
     width: 100%;
     opacity: 0.5;
