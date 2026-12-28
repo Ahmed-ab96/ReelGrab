@@ -73,7 +73,8 @@ export function buildShortcutWorkflow(
   const downloadUuid = randomUUID().toUpperCase();
   const typeUuid = randomUUID().toUpperCase();
   const errorUuid = randomUUID().toUpperCase();
-  const filenameUuid = randomUUID().toUpperCase();
+  const currentDateUuid = randomUUID().toUpperCase();
+  const formattedDateUuid = randomUUID().toUpperCase();
   const renameUuid = randomUUID().toUpperCase();
   const conditionalGroupUuid = randomUUID().toUpperCase();
   const literal = `${baseUrl}/api/download?url=${OBJECT}&mode=${mode}`;
@@ -222,17 +223,29 @@ export function buildShortcutWorkflow(
       },
     });
   } else {
-    // Materialize the HTTP-provided filename before handing the data to Save File.
+    const filenameTemplate = `${APP_NAME} - ${OBJECT}.mp3`;
+    const dateIndex = filenameTemplate.indexOf(OBJECT);
+    // Shortcuts drops the response filename on some devices, so give each save
+    // an explicit local date-and-time name instead of its generic app name.
     actions.push({
-      WFWorkflowActionIdentifier: 'is.workflow.actions.getitemname',
+      WFWorkflowActionIdentifier: 'is.workflow.actions.date',
       WFWorkflowActionParameters: {
-        UUID: filenameUuid,
+        UUID: currentDateUuid,
+        WFDateActionMode: 'Current Date',
+      },
+    });
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.format.date',
+      WFWorkflowActionParameters: {
+        UUID: formattedDateUuid,
+        WFDateFormatStyle: 'Custom',
+        WFDateFormat: 'yyyy-MM-dd HH-mm-ss',
         WFInput: {
           WFSerializationType: 'WFTextTokenAttachment',
           Value: {
             Type: 'ActionOutput',
-            OutputName: 'Contents of URL',
-            OutputUUID: downloadUuid,
+            OutputName: 'Date',
+            OutputUUID: currentDateUuid,
           },
         },
       },
@@ -245,13 +258,13 @@ export function buildShortcutWorkflow(
           WFSerializationType: 'WFTextTokenString',
           Value: {
             attachmentsByRange: {
-              '{0, 1}': {
+              [`{${dateIndex}, 1}`]: {
                 Type: 'ActionOutput',
-                OutputName: 'Name',
-                OutputUUID: filenameUuid,
+                OutputName: 'Formatted Date',
+                OutputUUID: formattedDateUuid,
               },
             },
-            string: OBJECT,
+            string: filenameTemplate,
           },
         },
         WFInput: {
