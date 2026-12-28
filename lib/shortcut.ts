@@ -239,7 +239,8 @@ export function buildShortcutWorkflow(
       WFWorkflowActionParameters: {
         UUID: formattedDateUuid,
         WFDateFormatStyle: 'Custom',
-        WFDateFormat: 'yyyy-MM-dd HH-mm-ss',
+        WFDateFormat: 'Custom',
+        WFDateFormatString: 'yyyy-MM-dd HH-mm-ss',
         WFDate: {
           WFSerializationType: 'WFTextTokenAttachment',
           Value: {
