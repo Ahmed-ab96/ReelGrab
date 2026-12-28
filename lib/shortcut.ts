@@ -73,6 +73,8 @@ export function buildShortcutWorkflow(
   const downloadUuid = randomUUID().toUpperCase();
   const typeUuid = randomUUID().toUpperCase();
   const errorUuid = randomUUID().toUpperCase();
+  const filenameUuid = randomUUID().toUpperCase();
+  const renameUuid = randomUUID().toUpperCase();
   const conditionalGroupUuid = randomUUID().toUpperCase();
   const literal = `${baseUrl}/api/download?url=${OBJECT}&mode=${mode}`;
   const index = literal.indexOf(OBJECT);
@@ -220,6 +222,48 @@ export function buildShortcutWorkflow(
       },
     });
   } else {
+    // Materialize the HTTP-provided filename before handing the data to Save File.
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.getitemname',
+      WFWorkflowActionParameters: {
+        UUID: filenameUuid,
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
+    });
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.setitemname',
+      WFWorkflowActionParameters: {
+        UUID: renameUuid,
+        WFName: {
+          WFSerializationType: 'WFTextTokenString',
+          Value: {
+            attachmentsByRange: {
+              '{0, 1}': {
+                Type: 'ActionOutput',
+                OutputName: 'Name',
+                OutputUUID: filenameUuid,
+              },
+            },
+            string: OBJECT,
+          },
+        },
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
+    });
     // Let the user choose a destination and preserve the server-provided name.
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
@@ -231,8 +275,8 @@ export function buildShortcutWorkflow(
           WFSerializationType: 'WFTextTokenAttachment',
           Value: {
             Type: 'ActionOutput',
-            OutputName: 'Contents of URL',
-            OutputUUID: downloadUuid,
+            OutputName: 'Set Name',
+            OutputUUID: renameUuid,
           },
         },
       },
