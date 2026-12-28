@@ -240,7 +240,7 @@ export function buildShortcutWorkflow(
         UUID: formattedDateUuid,
         WFDateFormatStyle: 'Custom',
         WFDateFormat: 'yyyy-MM-dd HH-mm-ss',
-        WFInput: {
+        WFDate: {
           WFSerializationType: 'WFTextTokenAttachment',
           Value: {
             Type: 'ActionOutput',
@@ -277,7 +277,7 @@ export function buildShortcutWorkflow(
         },
       },
     });
-    // Let the user choose a destination and preserve the server-provided name.
+    // Let the user choose where the timestamped audio file should be saved.
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
       WFWorkflowActionParameters: {
