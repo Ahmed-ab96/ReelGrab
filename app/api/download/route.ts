@@ -1,12 +1,7 @@
 import fs from 'fs';
 import { Readable } from 'stream';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
-import {
-  contentDispositionValue,
-  mediaFilename,
-  safeFilename,
-  sourceAppName,
-} from '@/lib/filename';
+import { contentDispositionValue, mediaFilename } from '@/lib/filename';
 import { allowRequest } from '@/lib/ratelimit';
 import { assertPublicHttpUrl } from '@/lib/url';
 import { buildMediaFile, resolveInfo, startStreamDownload } from '@/lib/ytdlp';
@@ -147,11 +142,7 @@ export async function GET(request: Request) {
   const ext = mode === 'audio' ? 'mp3' : 'mp4';
   const headers: Record<string, string> = {
     'Content-Type': mode === 'audio' ? 'audio/mpeg' : 'video/mp4',
-    'Content-Disposition': contentDispositionValue(
-      downloadTitle
-        ? mediaFilename(downloadTitle, sourceAppName(url), ext)
-        : safeFilename(sourceAppName(url), ext)
-    ),
+    'Content-Disposition': contentDispositionValue(mediaFilename(downloadTitle, ext)),
     'Cache-Control': 'no-store',
   };
 

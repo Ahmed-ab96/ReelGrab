@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { mediaFilename, sourceAppName } from '@/lib/filename';
+import { mediaFilename } from '@/lib/filename';
 import ThemeToggle from './theme-toggle';
 import { translations, type Language } from './translations';
 
@@ -263,7 +263,6 @@ export default function Home() {
       });
       const filename = mediaFilename(
         preview.title,
-        sourceAppName(url),
         mode === 'audio' ? 'mp3' : 'mp4'
       );
       const link = document.createElement('a');
