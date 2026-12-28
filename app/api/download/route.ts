@@ -5,6 +5,7 @@ import { contentDispositionValue, mediaFilename } from '@/lib/filename';
 import { allowRequest } from '@/lib/ratelimit';
 import { assertPublicHttpUrl } from '@/lib/url';
 import { buildMediaFile, resolveInfo, startStreamDownload } from '@/lib/ytdlp';
+import { buildPhotosCompatibleVideo } from '@/lib/photos-video';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -148,9 +149,13 @@ export async function GET(request: Request) {
 
   let stderrTail = '';
 
-  // Fast path: a combined video+audio format streamed through untouched.
-  if (mode === 'video') {
-    const child = await startStreamDownload(url, format);
+  // Stream only a combined H.264/AAC MP4 directly. Other formats go through
+  // ffmpeg so the resulting file is compatible with iOS Photos.
+  if (mode === 'video' && (!format || format === 'best')) {
+    const child = await startStreamDownload(
+      url,
+      'b[ext=mp4][vcodec^=avc1][acodec^=mp4a]'
+    );
     child.stderr.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString()).slice(-4_000);
     });
@@ -162,13 +167,18 @@ export async function GET(request: Request) {
         headers
       );
     }
-    // No combined format available for this link (or the direct stream failed
-    // before sending anything) — fall through to the temp-file path below,
-    // which merges best video + audio with the bundled ffmpeg.
+    // No Photos-compatible combined format is available (or streaming failed
+    // before sending bytes) — download to a temp file and transcode below.
   }
 
   try {
-    const media = await buildMediaFile(url, mode, format);
+    const media =
+      mode === 'video'
+        ? await buildPhotosCompatibleVideo(
+            url,
+            format && format !== 'best' ? format : undefined
+          )
+        : await buildMediaFile(url, mode, format);
     return fileResponse(media, headers);
   } catch (err) {
     // 422 rather than a 5xx: the hosting edge replaces origin 5xx responses
