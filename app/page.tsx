@@ -40,9 +40,14 @@ function detectPlatform(url: string): string | null {
   try {
     const host = new URL(url.trim()).hostname.replace(/^www\./, '').toLowerCase();
     if (/(^|\.)tiktok\.com$/.test(host)) return 'TikTok';
-    if (/(^|\.)instagram\.com$/.test(host)) return 'Instagram Reels';
-    if (/(^|\.)youtube\.com$/.test(host) || host === 'youtu.be') {
-      return 'YouTube Shorts';
+    if (/(^|\.)instagram\.com$/.test(host)) return 'Instagram';
+    if (/(^|\.)youtube\.com$/.test(host) || host === 'youtu.be') return 'YouTube';
+    if (
+      /(^|\.)facebook\.com$/.test(host) ||
+      /(^|\.)fb\.watch$/.test(host) ||
+      /(^|\.)fb\.com$/.test(host)
+    ) {
+      return 'Facebook';
     }
     return null;
   } catch {
@@ -458,6 +463,7 @@ export default function Home() {
                     <span className="rounded-full bg-black/[0.045] px-2.5 py-1 font-medium text-neutral-700 dark:bg-white/[0.07] dark:text-neutral-300">TikTok</span>
                     <span className="rounded-full bg-black/[0.045] px-2.5 py-1 font-medium text-neutral-700 dark:bg-white/[0.07] dark:text-neutral-300">Instagram</span>
                     <span className="rounded-full bg-black/[0.045] px-2.5 py-1 font-medium text-neutral-700 dark:bg-white/[0.07] dark:text-neutral-300">YouTube</span>
+                    <span className="rounded-full bg-black/[0.045] px-2.5 py-1 font-medium text-neutral-700 dark:bg-white/[0.07] dark:text-neutral-300">Facebook</span>
                   </>
                 )}
               </div>

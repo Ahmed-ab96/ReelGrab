@@ -5,7 +5,7 @@ import { APP_NAME } from '@/lib/app-config';
 export const metadata: Metadata = {
   title: `${APP_NAME} — Video & Audio Downloader`,
   description:
-    'Paste a TikTok, Instagram Reels or YouTube Shorts link, preview it, and download it as MP4 or extract the audio as MP3.',
+    'Paste a TikTok, Instagram, YouTube or Facebook link, preview it, and download it as MP4 or extract the audio as MP3.',
 };
 
 export const viewport: Viewport = {

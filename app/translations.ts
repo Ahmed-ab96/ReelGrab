@@ -8,7 +8,7 @@ const english = {
   introduction:
     'Turn a public video link into a file you can keep. Save the video, or take just the audio.',
   videoLink: 'VIDEO LINK',
-  urlPlaceholder: 'Paste a TikTok, Reel or Short link',
+  urlPlaceholder: 'Paste a video link',
   paste: 'Paste',
   detectedSource: 'Detected source',
   worksWith: 'Works with',
@@ -84,7 +84,7 @@ const sorani: Record<MessageKey, string> = {
   introduction:
     'بە لینکی ڤیدیۆیەکی گشتی، فایلێک دروست بکە کە بتوانیت هەڵیبگریت. ڤیدیۆکە پاشەکەوت بکە، یان تەنها دەنگەکەی.',
   videoLink: 'لینکی ڤیدیۆ',
-  urlPlaceholder: 'لینکی TikTok، Reel یان Short دابنێ',
+  urlPlaceholder: 'لینکی ڤیدیۆ دابنێ',
   paste: 'دابنێ',
   detectedSource: 'سەرچاوە ناسراوە',
   worksWith: 'کار دەکات لەگەڵ',
