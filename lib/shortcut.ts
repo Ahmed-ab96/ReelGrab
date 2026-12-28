@@ -122,7 +122,7 @@ export function buildShortcutWorkflow(
     {
       // API failures are JSON dictionaries while successful downloads are
       // media files. Check the result type before any save action can run.
-      WFWorkflowActionIdentifier: 'is.workflow.actions.gettypeaction',
+      WFWorkflowActionIdentifier: 'is.workflow.actions.getitemtype',
       WFWorkflowActionParameters: {
         UUID: typeUuid,
         WFInput: {
