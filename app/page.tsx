@@ -25,8 +25,15 @@ type Mode = 'video' | 'audio';
 
 type DownloadState =
   | { status: 'idle' }
-  | { status: 'active'; received: number }
-  | { status: 'done'; received: number }
+  | { status: 'active'; phase: 'preparing'; startedAt: number }
+  | {
+      status: 'active';
+      phase: 'transferring';
+      received: number;
+      totalBytes: number | null;
+      startedAt: number;
+    }
+  | { status: 'done'; received: number; elapsedSeconds: number }
   | { status: 'error' };
 
 function detectPlatform(url: string): string | null {
@@ -57,6 +64,22 @@ function formatBytes(bytes: number | null): string {
   if (!bytes || bytes <= 0) return '';
   const mb = bytes / (1024 * 1024);
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(1)} MB`;
+}
+
+function formatTransferSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return formatBytes(bytes) || '0 MB';
+}
+
+function formatClock(seconds: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(seconds));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
+    : `${minutes}:${String(remainingSeconds).padStart(2, '0')}`;
 }
 
 // The free hosting tier stops the app's container while it is idle, so the
@@ -115,11 +138,21 @@ export default function Home() {
   const [resolving, setResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [download, setDownload] = useState<DownloadState>({ status: 'idle' });
+  const [clock, setClock] = useState(0);
+  const activeStartedAt = download.status === 'active' ? download.startedAt : null;
   const [origin, setOrigin] = useState('');
   // The finished video, kept so it can be handed to the iOS share sheet
   // ("Save Video" puts it straight into Photos instead of Files).
   const [shareFile, setShareFile] = useState<File | null>(null);
   const [canShareFiles, setCanShareFiles] = useState(false);
+
+  useEffect(() => {
+    if (activeStartedAt === null) return;
+    const tick = () => setClock(Date.now());
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeStartedAt]);
 
   useEffect(() => {
     try {
@@ -224,7 +257,9 @@ export default function Home() {
     if (mode === 'video' && formatId !== 'best') params.set('format', formatId);
     if (preview.title) params.set('title', preview.title);
 
-    setDownload({ status: 'active', received: 0 });
+    const startedAt = Date.now();
+    setClock(startedAt);
+    setDownload({ status: 'active', phase: 'preparing', startedAt });
     setError(null);
     try {
       const res = await fetchRetryingOnWakeUp(`/api/download?${params.toString()}`);
@@ -242,6 +277,17 @@ export default function Home() {
       if (!reader) {
         throw new Error(t.unsupportedStreaming);
       }
+      const parsedLength = Number(res.headers.get('Content-Length'));
+      const totalBytes = Number.isFinite(parsedLength) && parsedLength > 0
+        ? parsedLength
+        : null;
+      setDownload({
+        status: 'active',
+        phase: 'transferring',
+        received: 0,
+        totalBytes,
+        startedAt,
+      });
 
       const chunks: Uint8Array[] = [];
       let received = 0;
@@ -251,7 +297,13 @@ export default function Home() {
         if (value) {
           chunks.push(value);
           received += value.byteLength;
-          setDownload({ status: 'active', received });
+          setDownload({
+            status: 'active',
+            phase: 'transferring',
+            received,
+            totalBytes,
+            startedAt,
+          });
         }
       }
       if (received === 0) {
@@ -277,7 +329,11 @@ export default function Home() {
           ? new File([blob], filename, { type: 'video/mp4' })
           : null
       );
-      setDownload({ status: 'done', received });
+      setDownload({
+        status: 'done',
+        received,
+        elapsedSeconds: (Date.now() - startedAt) / 1000,
+      });
     } catch (err) {
       setError((err as Error).message);
       setDownload({ status: 'idle' });
@@ -292,6 +348,29 @@ export default function Home() {
       // The share sheet was dismissed, or sharing was refused.
     }
   }, [shareFile]);
+
+  const activeElapsedSeconds =
+    download.status === 'active'
+      ? Math.max(0, (clock - download.startedAt) / 1000)
+      : 0;
+  const progressPercent =
+    download.status === 'active' &&
+    download.phase === 'transferring' &&
+    download.totalBytes !== null
+      ? Math.min(100, Math.floor((download.received / download.totalBytes) * 100))
+      : null;
+  const estimatedRemainingSeconds =
+    download.status === 'active' &&
+    download.phase === 'transferring' &&
+    download.totalBytes !== null &&
+    download.received >= 64 * 1024 &&
+    activeElapsedSeconds >= 2 &&
+    download.received < download.totalBytes
+      ? Math.ceil(
+          (download.totalBytes - download.received) /
+            (download.received / activeElapsedSeconds)
+        )
+      : null;
 
   return (
     <main className="min-h-dvh bg-[#f5f4f0] text-[#22231f] dark:bg-[#111210] dark:text-[#f2f1ec]">
@@ -483,12 +562,80 @@ export default function Home() {
                   disabled={download.status === 'active'}
                   className="mt-4 flex w-full items-center justify-center gap-2 rounded-[15px] bg-[#22231f] px-4 py-3.5 text-[13px] font-bold text-white transition hover:bg-black active:scale-[0.99] disabled:cursor-wait disabled:opacity-60 dark:bg-[#f2f1ec] dark:text-[#22231f] dark:hover:bg-white"
                 >
-                  {download.status === 'active' ? `${t.downloading} · ${(download.received / (1024 * 1024)).toFixed(1)} MB` : mode === 'video' ? t.downloadMp4 : t.downloadMp3}
+                  {download.status === 'active'
+                    ? download.phase === 'preparing'
+                      ? t.preparingDownload
+                      : t.downloading
+                    : mode === 'video'
+                      ? t.downloadMp4
+                      : t.downloadMp3}
                   {download.status !== 'active' && (
                     <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3" /></svg>
                   )}
                 </button>
-                {download.status === 'done' && <p className="mt-3 text-center text-xs font-medium text-emerald-700 dark:text-emerald-400">{t.downloadReady}</p>}
+                {download.status === 'active' && (
+                  <div className="mt-3 rounded-[15px] border border-black/[0.07] bg-[#f8f8f6] p-3 dark:border-white/[0.08] dark:bg-[#131411]">
+                    <div className="flex items-center justify-between gap-3 text-xs font-semibold">
+                      <span aria-live="polite">
+                        {download.phase === 'preparing' ? t.preparingDownload : t.downloading}
+                      </span>
+                      {progressPercent !== null && <span>{progressPercent}%</span>}
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label={t.downloadProgress}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={progressPercent ?? undefined}
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.1]"
+                    >
+                      {progressPercent === null ? (
+                        <span aria-hidden="true" className="download-progress-indeterminate block h-full w-1/3 rounded-full bg-[#f05a3c]" />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="block h-full rounded-full bg-[#f05a3c] transition-[width] duration-300"
+                          style={{ width: `${progressPercent}%` }}
+                        />
+                      )}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-neutral-600 dark:text-neutral-400">
+                      {download.phase === 'transferring' && (
+                        <span>
+                          {download.totalBytes === null
+                            ? t.downloadedReceived.replace(
+                                '{size}',
+                                formatTransferSize(download.received)
+                              )
+                            : t.downloadedOf
+                                .replace('{received}', formatTransferSize(download.received))
+                                .replace('{total}', formatTransferSize(download.totalBytes))}
+                        </span>
+                      )}
+                      <span>
+                        {t.elapsedTime.replace('{time}', formatClock(activeElapsedSeconds))}
+                      </span>
+                    </div>
+                    {estimatedRemainingSeconds !== null && (
+                      <p className="mt-1 text-right text-[11px] text-neutral-600 dark:text-neutral-400">
+                        {t.timeRemaining.replace(
+                          '{time}',
+                          formatClock(estimatedRemainingSeconds)
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {download.status === 'done' && (
+                  <div role="status" className="mt-3 text-center">
+                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">{t.downloadReady}</p>
+                    <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {t.downloadCompletionDetails
+                        .replace('{size}', formatTransferSize(download.received))
+                        .replace('{time}', formatClock(download.elapsedSeconds))}
+                    </p>
+                  </div>
+                )}
                 {shareFile && (
                   <>
                     <button onClick={handleSaveToPhotos} className="mt-3 w-full rounded-[15px] border border-[#f05a3c]/30 bg-[#f05a3c]/[0.08] py-3 text-[13px] font-bold text-[#bd412b] transition hover:bg-[#f05a3c]/[0.13] dark:text-[#ff9a81]">{t.savePhotos}</button>

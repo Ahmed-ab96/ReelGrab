@@ -13,3 +13,25 @@
 :root[dir='rtl'] [class*='tracking-'] {
   letter-spacing: normal;
 }
+
+
+@keyframes reelgrab-progress-slide {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(420%);
+  }
+}
+
+.download-progress-indeterminate {
+  animation: reelgrab-progress-slide 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .download-progress-indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
