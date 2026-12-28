@@ -455,7 +455,7 @@ export default function Home() {
                 </button>
               </div>
               <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-                <span className="mr-1">{platform ? t.detectedSource : t.worksWith}</span>
+                {platform && <span className="mr-1">{t.detectedSource}</span>}
                 {platform ? (
                   <span className="rounded-full bg-[#f05a3c]/10 px-2.5 py-1 font-semibold text-[#bd412b] dark:text-[#ff9a81]">{platform}</span>
                 ) : (

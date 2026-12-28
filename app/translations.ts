@@ -11,7 +11,6 @@ const english = {
   urlPlaceholder: 'Paste a video link',
   paste: 'Paste',
   detectedSource: 'Detected source',
-  worksWith: 'Works with',
   fetchingPreview: 'Fetching preview',
   getPreview: 'Get video preview',
   permissionNotice:
@@ -87,7 +86,6 @@ const sorani: Record<MessageKey, string> = {
   urlPlaceholder: 'لینکی ڤیدیۆ دابنێ',
   paste: 'دابنێ',
   detectedSource: 'سەرچاوە ناسراوە',
-  worksWith: 'کار دەکات لەگەڵ',
   fetchingPreview: 'پێشبینین ئامادە دەکرێت',
   getPreview: 'پێشبینینی ڤیدیۆ ببینە',
   permissionNotice:
