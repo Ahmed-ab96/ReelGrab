@@ -220,13 +220,13 @@ export function buildShortcutWorkflow(
       },
     });
   } else {
-    // Save MP3s automatically in this shortcut's dedicated iCloud Drive folder.
+    // Keep the destination path unset so Save File preserves the filename from
+    // the download response's Content-Disposition header.
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
       WFWorkflowActionParameters: {
         WFFileStorageService: 'iCloud Drive',
         WFAskWhereToSave: false,
-        WFFileDestinationPath: `/${APP_NAME}/`,
         WFSaveFileOverwrite: false,
         WFInput: {
           WFSerializationType: 'WFTextTokenAttachment',
