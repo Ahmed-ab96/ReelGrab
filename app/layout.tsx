@@ -1,10 +1,41 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { APP_NAME } from '@/lib/app-config';
+
+const SEO_TITLE = `${APP_NAME} — Video Downloader for TikTok, Instagram & More`;
+const SEO_DESCRIPTION =
+  'Download public videos from TikTok, Instagram, YouTube and Facebook as MP4, or extract MP3 audio. Free, no account needed, with English and Kurdish Sorani support.';
 
 export const metadata: Metadata = {
-  title: 'ReelGrab — Video & Audio Downloader',
-  description:
-    'Paste a TikTok, Instagram Reels or YouTube Shorts link, preview it, and download it as MP4 or extract the audio as MP3.',
+  title: SEO_TITLE,
+  description: SEO_DESCRIPTION,
+  applicationName: APP_NAME,
+  keywords: [
+    'free video downloader',
+    'TikTok video downloader',
+    'Instagram video downloader',
+    'YouTube video downloader',
+    'Facebook video downloader',
+    'MP4 video downloader',
+    'MP3 audio downloader',
+    'download video as MP4',
+    'extract audio as MP3',
+    'Kurdish Sorani video downloader',
+  ],
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: 'website',
+    title: SEO_TITLE,
+    description: SEO_DESCRIPTION,
+    siteName: APP_NAME,
+    locale: 'en_US',
+    alternateLocale: ['ckb_IQ'],
+  },
+  twitter: {
+    card: 'summary',
+    title: SEO_TITLE,
+    description: SEO_DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = {

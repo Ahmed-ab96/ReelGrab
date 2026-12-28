@@ -1,10 +1,11 @@
 import fs from 'fs';
 import { Readable } from 'stream';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
-import { contentDispositionValue, safeFilename } from '@/lib/filename';
+import { contentDispositionValue, mediaFilename } from '@/lib/filename';
 import { allowRequest } from '@/lib/ratelimit';
 import { assertPublicHttpUrl } from '@/lib/url';
-import { buildMediaFile, startStreamDownload } from '@/lib/ytdlp';
+import { buildMediaFile, resolveInfo, startStreamDownload } from '@/lib/ytdlp';
+import { buildPhotosCompatibleVideo } from '@/lib/photos-video';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -106,7 +107,9 @@ export async function GET(request: Request) {
   // One download per IP per 10 seconds, to keep the free allowance sane.
   const ip =
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-  const gate = allowRequest(ip);
+  const channel =
+    request.headers.get('x-reelgrab-shortcut') === '1' ? 'shortcut' : 'web';
+  const gate = allowRequest(ip, channel);
   if (!gate.ok) {
     return Response.json(
       {
@@ -125,18 +128,34 @@ export async function GET(request: Request) {
     return Response.json({ error: 'Invalid format id.' }, { status: 400 });
   }
 
+  let downloadTitle = title;
+  if (channel === 'shortcut' && !downloadTitle) {
+    try {
+      downloadTitle = (await resolveInfo(url)).title;
+    } catch (err) {
+      return Response.json(
+        { error: (err as Error).message || 'Could not read the media details for that link.' },
+        { status: 422 }
+      );
+    }
+  }
+
   const ext = mode === 'audio' ? 'mp3' : 'mp4';
   const headers: Record<string, string> = {
     'Content-Type': mode === 'audio' ? 'audio/mpeg' : 'video/mp4',
-    'Content-Disposition': contentDispositionValue(safeFilename(title, ext)),
+    'Content-Disposition': contentDispositionValue(mediaFilename(downloadTitle, ext)),
     'Cache-Control': 'no-store',
   };
 
   let stderrTail = '';
 
-  // Fast path: a combined video+audio format streamed through untouched.
-  if (mode === 'video') {
-    const child = await startStreamDownload(url, format);
+  // Stream only a combined H.264/AAC MP4 directly. Other formats go through
+  // ffmpeg so the resulting file is compatible with iOS Photos.
+  if (mode === 'video' && (!format || format === 'best')) {
+    const child = await startStreamDownload(
+      url,
+      'b[ext=mp4][vcodec^=avc1][acodec^=mp4a]'
+    );
     child.stderr.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString()).slice(-4_000);
     });
@@ -148,13 +167,18 @@ export async function GET(request: Request) {
         headers
       );
     }
-    // No combined format available for this link (or the direct stream failed
-    // before sending anything) — fall through to the temp-file path below,
-    // which merges best video + audio with the bundled ffmpeg.
+    // No Photos-compatible combined format is available (or streaming failed
+    // before sending bytes) — download to a temp file and transcode below.
   }
 
   try {
-    const media = await buildMediaFile(url, mode, format);
+    const media =
+      mode === 'video'
+        ? await buildPhotosCompatibleVideo(
+            url,
+            format && format !== 'best' ? format : undefined
+          )
+        : await buildMediaFile(url, mode, format);
     return fileResponse(media, headers);
   } catch (err) {
     // 422 rather than a 5xx: the hosting edge replaces origin 5xx responses

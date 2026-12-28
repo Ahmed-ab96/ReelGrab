@@ -6,12 +6,11 @@ const english = {
   headlineFirst: 'Keep the clips.',
   headlineSecond: 'Skip the clutter.',
   introduction:
-    'Turn a public video link into a file you can keep. Save the video, or take just the audio.',
+    'Download public TikTok, Instagram, YouTube, or Facebook videos as MP4, or extract MP3 audio. Available in English and Kurdish Sorani.',
   videoLink: 'VIDEO LINK',
-  urlPlaceholder: 'Paste a TikTok, Reel or Short link',
+  urlPlaceholder: 'Paste a video link',
   paste: 'Paste',
   detectedSource: 'Detected source',
-  worksWith: 'Works with',
   fetchingPreview: 'Fetching preview',
   getPreview: 'Get video preview',
   permissionNotice:
@@ -20,6 +19,13 @@ const english = {
   quality: 'QUALITY',
   mp3Note: 'Extracted as MP3 at the best available quality.',
   downloading: 'Downloading',
+  preparingDownload: 'Preparing file',
+  downloadProgress: 'Download progress',
+  downloadedOf: '{received} of {total}',
+  downloadedReceived: '{size} downloaded',
+  elapsedTime: 'Elapsed {time}',
+  timeRemaining: 'About {time} left',
+  downloadCompletionDetails: '{size} · finished in {time}',
   downloadMp4: 'Download MP4',
   downloadMp3: 'Download MP3',
   downloadReady: 'Download ready — check your files.',
@@ -27,18 +33,20 @@ const english = {
   shareSheetSaveNote:
     'Opens the share sheet — tap Save Video to add it to Photos.',
   shortcutSetup: 'SHORTCUT SETUP',
-  addToShareSheet: 'Add ReelGrab to your Share Sheet',
+  addToShareSheet: 'Add KDown to your Share Sheet',
   shortcutIntro:
     'Download a shortcut once, then use it whenever you share a video.',
   shortcutStep1: 'Download a video or audio shortcut',
   shortcutStep2: 'Open the file and tap Add Shortcut',
-  shortcutStep3: 'Choose ReelGrab from the share sheet',
+  shortcutStep3: 'Choose KDown from the share sheet',
   videoShortcut: 'Video shortcut',
   audioShortcut: 'Audio shortcut',
   safariInstructions:
-    'On iPhone, open this page in Safari to install the shortcut.',
+    'On iPhone, open the public app page in Safari to install the shortcut.',
   privatePreviewNotice:
-    'This private preview cannot be reached by a saved shortcut. Publish the app or use its public Vercel URL.',
+    'Shortcuts cannot reach this private preview. Publish KDown, then install a fresh shortcut from the public app URL.',
+  photosPermissionNote:
+    'On first run, allow Shortcuts to add videos to Photos when iOS asks.',
   footerPersonal: 'For personal use only. Respect creators and platform rules.',
   footerNoAds: 'NO ACCOUNT · NO ADS',
   resolveFailed: 'Could not fetch that link',
@@ -62,7 +70,7 @@ const english = {
   switchToSorani: 'Switch to Kurdish Sorani',
   switchToEnglish: 'Switch to English',
   languageButton: 'کوردی',
-  pageTitle: 'ReelGrab — Video & Audio Downloader',
+  pageTitle: 'KDown — Video Downloader & MP3 Audio Extractor',
 };
 
 type MessageKey = keyof typeof english;
@@ -73,12 +81,11 @@ const sorani: Record<MessageKey, string> = {
   headlineFirst: 'کلیپەکانت هەڵبگرە.',
   headlineSecond: 'بە ئاسانی بیپارێزە.',
   introduction:
-    'بە لینکی ڤیدیۆیەکی گشتی، فایلێک دروست بکە کە بتوانیت هەڵیبگریت. ڤیدیۆکە پاشەکەوت بکە، یان تەنها دەنگەکەی.',
+    'ڤیدیۆ گشتییەکان لە TikTok، Instagram، YouTube و Facebook وەک MP4 دابەزێنە، یان دەنگەکەیان وەک MP3 دەربهێنە. KDown بە ئینگلیزی و کوردیی سۆرانی بەردەستە.',
   videoLink: 'لینکی ڤیدیۆ',
-  urlPlaceholder: 'لینکی TikTok، Reel یان Short دابنێ',
+  urlPlaceholder: 'لینکی ڤیدیۆ دابنێ',
   paste: 'دابنێ',
   detectedSource: 'سەرچاوە ناسراوە',
-  worksWith: 'کار دەکات لەگەڵ',
   fetchingPreview: 'پێشبینین ئامادە دەکرێت',
   getPreview: 'پێشبینینی ڤیدیۆ ببینە',
   permissionNotice:
@@ -87,6 +94,13 @@ const sorani: Record<MessageKey, string> = {
   quality: 'کوالێتی',
   mp3Note: 'دەنگ بە MP3 و بە باشترین کوالێتیی بەردەست دەرهێنراوە.',
   downloading: 'دادەبەزێت',
+  preparingDownload: 'ئامادەکردنی فایل',
+  downloadProgress: 'پێشکەوتنی داگرتن',
+  downloadedOf: '{received} لە {total}',
+  downloadedReceived: '{size} داگیراوە',
+  elapsedTime: 'کاتی تێپەڕبوو {time}',
+  timeRemaining: 'نزیکەی {time} ماوە',
+  downloadCompletionDetails: '{size} · لە {time}دا تەواو بوو',
   downloadMp4: 'MP4 دابەزێنە',
   downloadMp3: 'MP3 دابەزێنە',
   downloadReady: 'ئامادەیە — فایلەکانت بپشکنە.',
@@ -94,18 +108,20 @@ const sorani: Record<MessageKey, string> = {
   shareSheetSaveNote:
     'پەڕەی هاوبەشکردن دەکرێتەوە — Save Video بکە بۆ پاشەکەوتکردنی لە Photos.',
   shortcutSetup: 'دامەزراندنی Shortcut',
-  addToShareSheet: 'ReelGrab بخەرە ناو پەڕەی هاوبەشکردن',
+  addToShareSheet: 'KDown بخەرە ناو پەڕەی هاوبەشکردن',
   shortcutIntro:
     'Shortcutەکە یەک جار دابەزێنە، پاشان هەرکاتێک ڤیدیۆیەک هاوبەش دەکەیت بەکاریبهێنە.',
   shortcutStep1: 'Shortcutی ڤیدیۆ یان دەنگ دابەزێنە',
   shortcutStep2: 'فایلەکە بکەرەوە و Add Shortcut هەڵبژێرە',
-  shortcutStep3: 'لە پەڕەی هاوبەشکردن ReelGrab هەڵبژێرە',
+  shortcutStep3: 'لە پەڕەی هاوبەشکردن KDown هەڵبژێرە',
   videoShortcut: 'Shortcutی ڤیدیۆ',
   audioShortcut: 'Shortcutی دەنگ',
   safariInstructions:
-    'لە iPhone، ئەم پەڕەیە لە Safari بکەرەوە بۆ دامەزراندنی Shortcut.',
+    'لە iPhone، پەڕەی گشتیی ئەپەکە لە Safari بکەرەوە بۆ دامەزراندنی Shortcut.',
   privatePreviewNotice:
-    'Shortcut ناتوانێت بگاتە ئەم پێشبینینی تایبەتە. بڵاوی بکەرەوە یان لینکی گشتیی Vercel بەکاربهێنە.',
+    'Shortcut ناتوانێت بگاتە ئەم پێشبینینی تایبەتە. KDown بڵاوبکەرەوە، پاشان Shortcutێکی نوێ لە لینکی گشتیی ئەپەکە دابەزێنە.',
+  photosPermissionNote:
+    'لە یەکەم بەکارهێناندا، کاتێک iOS داوای دەکات ڕێگە بدە Shortcut ڤیدیۆ لە Photos پاشەکەوت بکات.',
   footerPersonal: 'تەنها بۆ بەکارهێنانی کەسییە. ڕێز لە دروستکەران و یاساکانی پلاتفۆرم بگرە.',
   footerNoAds: 'بێ هەژمار · بێ ڕیکلام',
   resolveFailed: 'نەتوانرا ئەم لینکە بهێنرێتەوە',
@@ -129,7 +145,7 @@ const sorani: Record<MessageKey, string> = {
   switchToSorani: 'گۆڕین بۆ کوردیی سۆرانی',
   switchToEnglish: 'گۆڕین بۆ ئینگلیزی',
   languageButton: 'EN',
-  pageTitle: 'ReelGrab — داگرتنی ڤیدیۆ و دەنگ',
+  pageTitle: 'KDown — داگرتنی ڤیدیۆ و دەرهێنانی دەنگی MP3',
 };
 
 export const translations: Record<Language, Record<MessageKey, string>> = {

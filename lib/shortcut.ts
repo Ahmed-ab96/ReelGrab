@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { APP_NAME } from './app-config';
 
 export type ShortcutMode = 'video' | 'audio';
 
@@ -69,6 +70,13 @@ export function buildShortcutWorkflow(
 ): Record<string, PlistValue> {
   // Shortcuts expects uppercase UUIDs on action references.
   const encodeUuid = randomUUID().toUpperCase();
+  const downloadUuid = randomUUID().toUpperCase();
+  const typeUuid = randomUUID().toUpperCase();
+  const errorUuid = randomUUID().toUpperCase();
+  const currentDateUuid = randomUUID().toUpperCase();
+  const formattedDateUuid = randomUUID().toUpperCase();
+  const renameUuid = randomUUID().toUpperCase();
+  const conditionalGroupUuid = randomUUID().toUpperCase();
   const literal = `${baseUrl}/api/download?url=${OBJECT}&mode=${mode}`;
   const index = literal.indexOf(OBJECT);
 
@@ -77,11 +85,26 @@ export function buildShortcutWorkflow(
       // The first action takes the shortcut input, i.e. the shared link.
       // Encoding it keeps `&` inside the link from breaking our query.
       WFWorkflowActionIdentifier: 'is.workflow.actions.urlencode',
-      WFWorkflowActionParameters: { UUID: encodeUuid },
+      WFWorkflowActionParameters: {
+        UUID: encodeUuid,
+        WFInput: {
+          WFSerializationType: 'WFTextTokenString',
+          Value: {
+            attachmentsByRange: {
+              '{0, 1}': { Type: 'ExtensionInput' },
+            },
+            string: OBJECT,
+          },
+        },
+      },
     },
     {
       WFWorkflowActionIdentifier: 'is.workflow.actions.downloadurl',
       WFWorkflowActionParameters: {
+        UUID: downloadUuid,
+        // Keep shortcut downloads in their own cooldown bucket so a recent
+        // Safari/API check does not block the Share Sheet action.
+        WFHTTPHeaders: { 'X-ReelGrab-Shortcut': '1' },
         WFURL: {
           Value: {
             // The range key is Apple's "{index, length}" form — anything else
@@ -100,52 +123,220 @@ export function buildShortcutWorkflow(
         },
       },
     },
+    {
+      // API failures are JSON dictionaries while successful downloads are
+      // media files. Check the result type before any save action can run.
+      WFWorkflowActionIdentifier: 'is.workflow.actions.getitemtype',
+      WFWorkflowActionParameters: {
+        UUID: typeUuid,
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.conditional',
+      WFWorkflowActionParameters: {
+        GroupingIdentifier: conditionalGroupUuid,
+        WFControlFlowMode: 0,
+        WFCondition: 4,
+        WFConditionalActionString: 'Dictionary',
+        WFInput: {
+          Type: 'Variable',
+          Variable: {
+            WFSerializationType: 'WFTextTokenAttachment',
+            Value: {
+              Type: 'ActionOutput',
+              OutputName: 'Type',
+              OutputUUID: typeUuid,
+            },
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.getvalueforkey',
+      WFWorkflowActionParameters: {
+        UUID: errorUuid,
+        WFGetDictionaryValueKey: 'error',
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.showresult',
+      WFWorkflowActionParameters: {
+        Text: {
+          WFSerializationType: 'WFTextTokenString',
+          Value: {
+            attachmentsByRange: {
+              '{0, 1}': {
+                Type: 'ActionOutput',
+                OutputName: 'Dictionary Value',
+                OutputUUID: errorUuid,
+              },
+            },
+            string: OBJECT,
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.conditional',
+      WFWorkflowActionParameters: {
+        GroupingIdentifier: conditionalGroupUuid,
+        WFControlFlowMode: 1,
+      },
+    },
   ];
 
   if (mode === 'video') {
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.savetocameraroll',
-      WFWorkflowActionParameters: {},
+      WFWorkflowActionParameters: {
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
     });
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.notification',
       WFWorkflowActionParameters: {
-        WFNotificationActionTitle: 'ReelGrab',
-        WFNotificationActionBody: 'Saved to Photos.',
+        WFNotificationActionTitle: APP_NAME,
+        WFNotificationActionBody: `${APP_NAME} finished. Check Photos.`,
       },
     });
   } else {
-    // MP3s cannot go into Photos — ask where to save them in Files instead.
+    const filenameTemplate = `${APP_NAME} - ${OBJECT}.mp3`;
+    const dateIndex = filenameTemplate.indexOf(OBJECT);
+    // Shortcuts drops the response filename on some devices, so give each save
+    // an explicit local date-and-time name instead of its generic app name.
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.date',
+      WFWorkflowActionParameters: {
+        UUID: currentDateUuid,
+        WFDateActionMode: 'Current Date',
+      },
+    });
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.format.date',
+      WFWorkflowActionParameters: {
+        UUID: formattedDateUuid,
+        WFDateFormatStyle: 'Custom',
+        WFDateFormat: 'Custom',
+        WFDateFormatString: 'yyyy-MM-dd HH-mm-ss',
+        WFDate: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Date',
+            OutputUUID: currentDateUuid,
+          },
+        },
+      },
+    });
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.setitemname',
+      WFWorkflowActionParameters: {
+        UUID: renameUuid,
+        WFName: {
+          WFSerializationType: 'WFTextTokenString',
+          Value: {
+            attachmentsByRange: {
+              [`{${dateIndex}, 1}`]: {
+                Type: 'ActionOutput',
+                OutputName: 'Formatted Date',
+                OutputUUID: formattedDateUuid,
+              },
+            },
+            string: filenameTemplate,
+          },
+        },
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
+    });
+    // Let the user choose where the timestamped audio file should be saved.
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
-      WFWorkflowActionParameters: { WFAskWhereToSave: true },
+      WFWorkflowActionParameters: {
+        WFFileStorageService: 'iCloud Drive',
+        WFAskWhereToSave: true,
+        WFSaveFileOverwrite: false,
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Set Name',
+            OutputUUID: renameUuid,
+          },
+        },
+      },
+    });
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.notification',
+      WFWorkflowActionParameters: {
+        WFNotificationActionTitle: `${APP_NAME} Audio`,
+        WFNotificationActionBody: 'Audio saved to Files.',
+      },
     });
   }
+
+  actions.push({
+    WFWorkflowActionIdentifier: 'is.workflow.actions.conditional',
+    WFWorkflowActionParameters: {
+      GroupingIdentifier: conditionalGroupUuid,
+      WFControlFlowMode: 2,
+    },
+  });
 
   return {
     WFWorkflowActions: actions,
     WFWorkflowClientRelease: '3.0',
     WFWorkflowClientVersion: '2700.0.4',
+    WFWorkflowHasShortcutInputVariables: true,
     WFWorkflowHasOutputFallback: false,
     WFWorkflowMinimumClientVersionString: '900',
     WFWorkflowMinimumClientVersion: 900,
     WFWorkflowName: shortcutName(mode),
     WFWorkflowIcon: {
-      WFWorkflowIconStartColor: 4289379276,
-      WFWorkflowIconGlyphNumber: 59803,
+      WFWorkflowIconStartColor: 4251333119,
+      WFWorkflowIconGlyphNumber: 59508,
     },
     WFWorkflowImportQuestions: [],
     WFWorkflowOutputContentItemClasses: [],
     WFWorkflowTypes: ['ActionExtension'],
     WFWorkflowInputContentItemClasses: [
       'WFURLContentItem',
-      'WFTextContentItem',
+      'WFStringContentItem',
     ],
   };
 }
 
 export function shortcutName(mode: ShortcutMode): string {
-  return mode === 'video' ? 'ReelGrab Video' : 'ReelGrab Audio';
+  return `${APP_NAME} ${mode === 'video' ? 'Video' : 'Audio'}`;
 }
 
 export function buildShortcutPlist(baseUrl: string, mode: ShortcutMode): string {
@@ -168,7 +359,7 @@ export class ShortcutSigningError extends Error {}
 const SIGN_JSON_ENDPOINT = 'https://sign.shortcuty.app/sign';
 
 const SIGN_HEADERS: Record<string, string> = {
-  'User-Agent': 'ReelGrab/1.0 (https://github.com/Ahmed-ab96/ReelGrab)',
+  'User-Agent': 'KDown/1.0 (https://github.com/Ahmed-ab96/ReelGrab)',
   Accept: 'application/octet-stream, application/json;q=0.9, */*;q=0.8',
 };
 
@@ -247,7 +438,7 @@ export async function getSignedShortcut(
 
   let pending = inFlight.get(key);
   if (!pending) {
-    const filename = `ReelGrab ${mode === 'video' ? 'Video' : 'Audio'}.shortcut`;
+    const filename = `${APP_NAME} ${mode === 'video' ? 'Video' : 'Audio'}.shortcut`;
     pending = signOnce(buildShortcutPlist(baseUrl, mode), filename)
       .then((bytes) => {
         signedCache.set(key, { bytes, at: Date.now() });
@@ -276,6 +467,15 @@ export async function serveShortcutFile(request: Request): Promise<Response> {
   const host = forwardedHost || request.headers.get('host');
   if (!host) {
     return Response.json({ error: 'Unknown host.' }, { status: 400 });
+  }
+  if (/--preview\.freemilk\.app(?::\d+)?$/i.test(host)) {
+    return Response.json(
+      {
+        error:
+          'Shortcuts cannot access private FreeMilk previews. Publish KDown and install a new shortcut from its public URL.',
+      },
+      { status: 409 }
+    );
   }
   const proto =
     request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? 'https';
