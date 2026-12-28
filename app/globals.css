@@ -28,7 +28,7 @@
     transform: translateX(420%);
   }
   to {
-    transform: translateX(-120%);
+    transform: translateX(-420%);
   }
 }
 
