@@ -1,16 +1,18 @@
+import { APP_NAME } from './app-config';
+
 export function safeFilename(title: string, ext: string): string {
   const base = title
     .replace(/[\\/:*?"<>|\n\r\t]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
-  const name = base.length > 0 ? base : 'reelgrab';
+  const name = base.length > 0 ? base : APP_NAME.toLowerCase();
   return `${name}.${ext}`;
 }
 
 export function mediaFilename(title: string, ext: string): string {
   const shortTitle = Array.from(title.trim()).slice(0, 55).join('');
-  const base = shortTitle ? `${shortTitle} - ReelGrab` : 'ReelGrab';
+  const base = shortTitle ? `${shortTitle} - ${APP_NAME}` : APP_NAME;
   return safeFilename(base, ext);
 }
 

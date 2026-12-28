@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { APP_NAME } from './app-config';
 
 export type ShortcutMode = 'video' | 'audio';
 
@@ -214,17 +215,19 @@ export function buildShortcutWorkflow(
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.notification',
       WFWorkflowActionParameters: {
-        WFNotificationActionTitle: 'ReelGrab',
-        WFNotificationActionBody: 'ReelGrab finished. Check Photos.',
+        WFNotificationActionTitle: APP_NAME,
+        WFNotificationActionBody: `${APP_NAME} finished. Check Photos.`,
       },
     });
   } else {
-    // MP3s cannot go into Photos — ask where to save them in Files instead.
+    // Save MP3s automatically in this shortcut's dedicated iCloud Drive folder.
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
       WFWorkflowActionParameters: {
-        // Ask on every run so the user can choose Downloads or another folder.
-        WFAskWhereToSave: true,
+        WFFileStorageService: 'iCloud Drive',
+        WFAskWhereToSave: false,
+        WFFileDestinationPath: `/${APP_NAME}/`,
+        WFSaveFileOverwrite: false,
         WFInput: {
           WFSerializationType: 'WFTextTokenAttachment',
           Value: {
@@ -238,7 +241,7 @@ export function buildShortcutWorkflow(
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.notification',
       WFWorkflowActionParameters: {
-        WFNotificationActionTitle: 'ReelGrab Audio',
+        WFNotificationActionTitle: `${APP_NAME} Audio`,
         WFNotificationActionBody: 'Audio saved to Files.',
       },
     });
@@ -276,7 +279,7 @@ export function buildShortcutWorkflow(
 }
 
 export function shortcutName(mode: ShortcutMode): string {
-  return mode === 'video' ? 'ReelGrab Video' : 'ReelGrab Audio';
+  return `${APP_NAME} ${mode === 'video' ? 'Video' : 'Audio'}`;
 }
 
 export function buildShortcutPlist(baseUrl: string, mode: ShortcutMode): string {

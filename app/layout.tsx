@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { APP_NAME } from '@/lib/app-config';
 
 export const metadata: Metadata = {
-  title: 'ReelGrab — Video & Audio Downloader',
+  title: `${APP_NAME} — Video & Audio Downloader`,
   description:
     'Paste a TikTok, Instagram Reels or YouTube Shorts link, preview it, and download it as MP4 or extract the audio as MP3.',
 };
