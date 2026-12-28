@@ -70,6 +70,9 @@ export function buildShortcutWorkflow(
   // Shortcuts expects uppercase UUIDs on action references.
   const encodeUuid = randomUUID().toUpperCase();
   const downloadUuid = randomUUID().toUpperCase();
+  const typeUuid = randomUUID().toUpperCase();
+  const errorUuid = randomUUID().toUpperCase();
+  const conditionalGroupUuid = randomUUID().toUpperCase();
   const literal = `${baseUrl}/api/download?url=${OBJECT}&mode=${mode}`;
   const index = literal.indexOf(OBJECT);
 
@@ -116,6 +119,82 @@ export function buildShortcutWorkflow(
         },
       },
     },
+    {
+      // API failures are JSON dictionaries while successful downloads are
+      // media files. Check the result type before any save action can run.
+      WFWorkflowActionIdentifier: 'is.workflow.actions.gettypeaction',
+      WFWorkflowActionParameters: {
+        UUID: typeUuid,
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.conditional',
+      WFWorkflowActionParameters: {
+        GroupingIdentifier: conditionalGroupUuid,
+        WFControlFlowMode: 0,
+        WFCondition: 4,
+        WFConditionalActionString: 'Dictionary',
+        WFInput: {
+          Type: 'Variable',
+          Variable: {
+            WFSerializationType: 'WFTextTokenAttachment',
+            Value: {
+              Type: 'ActionOutput',
+              OutputName: 'Type',
+              OutputUUID: typeUuid,
+            },
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.getvalueforkey',
+      WFWorkflowActionParameters: {
+        UUID: errorUuid,
+        WFGetDictionaryValueKey: 'error',
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.showresult',
+      WFWorkflowActionParameters: {
+        Text: {
+          WFSerializationType: 'WFTextTokenString',
+          Value: {
+            attachmentsByRange: {
+              '{0, 1}': {
+                Type: 'ActionOutput',
+                OutputName: 'Dictionary Value',
+                OutputUUID: errorUuid,
+              },
+            },
+            string: OBJECT,
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.conditional',
+      WFWorkflowActionParameters: {
+        GroupingIdentifier: conditionalGroupUuid,
+        WFControlFlowMode: 1,
+      },
+    },
   ];
 
   if (mode === 'video') {
@@ -143,9 +222,27 @@ export function buildShortcutWorkflow(
     // MP3s cannot go into Photos — ask where to save them in Files instead.
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
-      WFWorkflowActionParameters: { WFAskWhereToSave: true },
+      WFWorkflowActionParameters: {
+        WFAskWhereToSave: true,
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
     });
   }
+
+  actions.push({
+    WFWorkflowActionIdentifier: 'is.workflow.actions.conditional',
+    WFWorkflowActionParameters: {
+      GroupingIdentifier: conditionalGroupUuid,
+      WFControlFlowMode: 2,
+    },
+  });
 
   return {
     WFWorkflowActions: actions,
