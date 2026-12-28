@@ -69,6 +69,7 @@ export function buildShortcutWorkflow(
 ): Record<string, PlistValue> {
   // Shortcuts expects uppercase UUIDs on action references.
   const encodeUuid = randomUUID().toUpperCase();
+  const downloadUuid = randomUUID().toUpperCase();
   const literal = `${baseUrl}/api/download?url=${OBJECT}&mode=${mode}`;
   const index = literal.indexOf(OBJECT);
 
@@ -82,6 +83,7 @@ export function buildShortcutWorkflow(
     {
       WFWorkflowActionIdentifier: 'is.workflow.actions.downloadurl',
       WFWorkflowActionParameters: {
+        UUID: downloadUuid,
         // Keep shortcut downloads in their own cooldown bucket so a recent
         // Safari/API check does not block the Share Sheet action.
         WFHTTPHeaders: { 'X-ReelGrab-Shortcut': '1' },
@@ -108,7 +110,16 @@ export function buildShortcutWorkflow(
   if (mode === 'video') {
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.savetocameraroll',
-      WFWorkflowActionParameters: {},
+      WFWorkflowActionParameters: {
+        WFInput: {
+          WFSerializationType: 'WFTextTokenAttachment',
+          Value: {
+            Type: 'ActionOutput',
+            OutputName: 'Contents of URL',
+            OutputUUID: downloadUuid,
+          },
+        },
+      },
     });
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.notification',
