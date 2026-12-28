@@ -82,6 +82,9 @@ export function buildShortcutWorkflow(
     {
       WFWorkflowActionIdentifier: 'is.workflow.actions.downloadurl',
       WFWorkflowActionParameters: {
+        // Keep shortcut downloads in their own cooldown bucket so a recent
+        // Safari/API check does not block the Share Sheet action.
+        WFHTTPHeaders: { 'X-ReelGrab-Shortcut': '1' },
         WFURL: {
           Value: {
             // The range key is Apple's "{index, length}" form — anything else
@@ -111,7 +114,7 @@ export function buildShortcutWorkflow(
       WFWorkflowActionIdentifier: 'is.workflow.actions.notification',
       WFWorkflowActionParameters: {
         WFNotificationActionTitle: 'ReelGrab',
-        WFNotificationActionBody: 'Saved to Photos.',
+        WFNotificationActionBody: 'ReelGrab finished. Check Photos.',
       },
     });
   } else {
@@ -276,6 +279,15 @@ export async function serveShortcutFile(request: Request): Promise<Response> {
   const host = forwardedHost || request.headers.get('host');
   if (!host) {
     return Response.json({ error: 'Unknown host.' }, { status: 400 });
+  }
+  if (/--preview\.freemilk\.app(?::\d+)?$/i.test(host)) {
+    return Response.json(
+      {
+        error:
+          'Shortcuts cannot access private FreeMilk previews. Publish ReelGrab and install a new shortcut from its public URL.',
+      },
+      { status: 409 }
+    );
   }
   const proto =
     request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? 'https';

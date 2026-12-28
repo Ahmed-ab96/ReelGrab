@@ -36,9 +36,11 @@ const english = {
   videoShortcut: 'Video shortcut',
   audioShortcut: 'Audio shortcut',
   safariInstructions:
-    'On iPhone, open this page in Safari to install the shortcut.',
+    'On iPhone, open the public app page in Safari to install the shortcut.',
   privatePreviewNotice:
-    'This private preview cannot be reached by a saved shortcut. Publish the app or use its public Vercel URL.',
+    'Shortcuts cannot reach this private preview. Publish ReelGrab, then install a fresh shortcut from the public app URL.',
+  photosPermissionNote:
+    'On first run, allow Shortcuts to add videos to Photos when iOS asks.',
   footerPersonal: 'For personal use only. Respect creators and platform rules.',
   footerNoAds: 'NO ACCOUNT · NO ADS',
   resolveFailed: 'Could not fetch that link',
@@ -103,9 +105,11 @@ const sorani: Record<MessageKey, string> = {
   videoShortcut: 'Shortcutی ڤیدیۆ',
   audioShortcut: 'Shortcutی دەنگ',
   safariInstructions:
-    'لە iPhone، ئەم پەڕەیە لە Safari بکەرەوە بۆ دامەزراندنی Shortcut.',
+    'لە iPhone، پەڕەی گشتیی ئەپەکە لە Safari بکەرەوە بۆ دامەزراندنی Shortcut.',
   privatePreviewNotice:
-    'Shortcut ناتوانێت بگاتە ئەم پێشبینینی تایبەتە. بڵاوی بکەرەوە یان لینکی گشتیی Vercel بەکاربهێنە.',
+    'Shortcut ناتوانێت بگاتە ئەم پێشبینینی تایبەتە. ReelGrab بڵاوبکەرەوە، پاشان Shortcutێکی نوێ لە لینکی گشتیی ئەپەکە دابەزێنە.',
+  photosPermissionNote:
+    'لە یەکەم بەکارهێناندا، کاتێک iOS داوای دەکات ڕێگە بدە Shortcut ڤیدیۆ لە Photos پاشەکەوت بکات.',
   footerPersonal: 'تەنها بۆ بەکارهێنانی کەسییە. ڕێز لە دروستکەران و یاساکانی پلاتفۆرم بگرە.',
   footerNoAds: 'بێ هەژمار · بێ ڕیکلام',
   resolveFailed: 'نەتوانرا ئەم لینکە بهێنرێتەوە',

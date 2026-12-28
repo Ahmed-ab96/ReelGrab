@@ -163,9 +163,9 @@ export default function Home() {
 
   // Preview links only open for the owner's FreeMilk account, so a shortcut
   // saved from one cannot reach the API until the app is published publicly.
-  const isPrivatePreview = /^https?:\/\/[^/]+--preview\.freemilk\.app$/.test(
-    origin
-  );
+  const isPrivatePreview =
+    !origin ||
+    /^https?:\/\/[^/]+--preview\.freemilk\.app$/.test(origin);
 
   const handlePaste = useCallback(async () => {
     try {
@@ -522,15 +522,19 @@ export default function Home() {
                   ))}
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <a href="/api/shortcut/reelgrab-video.shortcut?mode=video" download="ReelGrab Video.shortcut" className="rounded-[14px] bg-[#f05a3c] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-[#dc4b30]">{t.videoShortcut}</a>
-                  <a href="/api/shortcut/reelgrab-audio.shortcut?mode=audio" download="ReelGrab Audio.shortcut" className="rounded-[14px] border border-white/20 bg-white/[0.05] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-white/10">{t.audioShortcut}</a>
-                </div>
-                <p className="mt-3 text-[10px] leading-4 text-white/45">{t.safariInstructions}</p>
-                {isPrivatePreview && (
-                  <p className="mt-3 rounded-[14px] border border-amber-300/30 bg-amber-400/10 px-3 py-2.5 text-[11px] leading-4 text-amber-200">
+                {isPrivatePreview ? (
+                  <p className="mt-4 rounded-[14px] border border-amber-300/30 bg-amber-400/10 px-3 py-2.5 text-[11px] leading-4 text-amber-200" role="note">
                     {t.privatePreviewNotice}
                   </p>
+                ) : (
+                  <>
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <a href="/api/shortcut/reelgrab-video.shortcut?mode=video" download="ReelGrab Video.shortcut" className="rounded-[14px] bg-[#f05a3c] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-[#dc4b30]">{t.videoShortcut}</a>
+                      <a href="/api/shortcut/reelgrab-audio.shortcut?mode=audio" download="ReelGrab Audio.shortcut" className="rounded-[14px] border border-white/20 bg-white/[0.05] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-white/10">{t.audioShortcut}</a>
+                    </div>
+                    <p className="mt-3 text-[10px] leading-4 text-white/45">{t.safariInstructions}</p>
+                    <p className="mt-2 text-[10px] leading-4 text-white/45">{t.photosPermissionNote}</p>
+                  </>
                 )}
               </section>
             )}

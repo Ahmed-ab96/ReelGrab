@@ -106,7 +106,9 @@ export async function GET(request: Request) {
   // One download per IP per 10 seconds, to keep the free allowance sane.
   const ip =
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-  const gate = allowRequest(ip);
+  const channel =
+    request.headers.get('x-reelgrab-shortcut') === '1' ? 'shortcut' : 'web';
+  const gate = allowRequest(ip, channel);
   if (!gate.ok) {
     return Response.json(
       {
