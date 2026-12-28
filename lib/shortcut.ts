@@ -162,14 +162,29 @@ export function buildShortcutPlist(baseUrl: string, mode: ShortcutMode): string 
 
 export class ShortcutSigningError extends Error {}
 
-async function signOnce(plist: string, filename: string): Promise<ArrayBuffer> {
-  const response = await fetch(SIGN_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/octet-stream',
-      'X-Filename': filename,
-    },
-    body: plist,
+// The JSON form of the same service (documented for the open-source
+// shortcut-signing-server protocol). Tried when the binary endpoint is refused,
+// e.g. by a proxy in front of the deployment.
+const SIGN_JSON_ENDPOINT = 'https://sign.shortcuty.app/sign';
+
+const SIGN_HEADERS: Record<string, string> = {
+  'User-Agent': 'ReelGrab/1.0 (https://github.com/Ahmed-ab96/ReelGrab)',
+  Accept: 'application/octet-stream, application/json;q=0.9, */*;q=0.8',
+};
+
+type SignResult = { buffer: ArrayBuffer } | { failure: string };
+
+function shorten(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+async function requestSigned(
+  url: string,
+  init: RequestInit
+): Promise<SignResult> {
+  const response = await fetch(url, {
+    ...init,
+    headers: { ...SIGN_HEADERS, ...(init.headers as Record<string, string>) },
     signal: AbortSignal.timeout(60_000),
     cache: 'no-store',
   });
@@ -177,26 +192,42 @@ async function signOnce(plist: string, filename: string): Promise<ArrayBuffer> {
   const bytes = new Uint8Array(buffer);
 
   if (!response.ok) {
-    let message = `Signing failed (${response.status}).`;
-    try {
-      const body = JSON.parse(new TextDecoder().decode(bytes)) as {
-        error?: { message?: string };
-      };
-      if (body?.error?.message) message = body.error.message;
-    } catch {
-      // Not JSON — keep the status-only message.
-    }
-    throw new ShortcutSigningError(message);
+    const text = new TextDecoder()
+      .decode(bytes.subarray(0, 300))
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { failure: shorten(`HTTP ${response.status} ${text}`.trim(), 140) };
   }
 
   // A signed shortcut is an Apple Encrypted Archive ("AEA1").
   const magic = String.fromCharCode(...bytes.subarray(0, 4));
   if (magic !== 'AEA1') {
-    throw new ShortcutSigningError(
-      'The signing service returned an unexpected file.'
-    );
+    return { failure: 'the signer returned an unexpected file' };
   }
-  return buffer;
+  return { buffer };
+}
+
+async function signOnce(plist: string, filename: string): Promise<ArrayBuffer> {
+  const binary = await requestSigned(SIGN_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-Filename': filename,
+    },
+    body: plist,
+  });
+  if ('buffer' in binary) return binary.buffer;
+
+  const json = await requestSigned(SIGN_JSON_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shortcutName: filename, shortcut: plist }),
+  });
+  if ('buffer' in json) return json.buffer;
+
+  throw new ShortcutSigningError(
+    `Signing failed — ${binary.failure}. Fallback: ${json.failure}.`
+  );
 }
 
 const signedCache = new Map<string, { bytes: ArrayBuffer; at: number }>();
