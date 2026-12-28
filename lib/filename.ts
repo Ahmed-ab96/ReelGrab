@@ -21,5 +21,8 @@ export function contentDispositionValue(filename: string): string {
     // eslint-disable-next-line no-control-regex
     .replace(/[^\x20-\x7E]/g, '_')
     .replace(/"/g, "'");
-  return `attachment; filename="${ascii}"`;
+  const utf8 = encodeURIComponent(filename).replace(/[!'()*]/g, (char) =>
+    `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
 }

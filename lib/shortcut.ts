@@ -220,13 +220,12 @@ export function buildShortcutWorkflow(
       },
     });
   } else {
-    // Keep the destination path unset so Save File preserves the filename from
-    // the download response's Content-Disposition header.
+    // Let the user choose a destination and preserve the server-provided name.
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
       WFWorkflowActionParameters: {
         WFFileStorageService: 'iCloud Drive',
-        WFAskWhereToSave: false,
+        WFAskWhereToSave: true,
         WFSaveFileOverwrite: false,
         WFInput: {
           WFSerializationType: 'WFTextTokenAttachment',
