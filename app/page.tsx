@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { safeFilename } from '@/lib/filename';
+import ThemeToggle from './theme-toggle';
+import { translations, type Language } from './translations';
 
 type FormatOption = {
   id: string;
@@ -74,14 +76,39 @@ async function fetchRetryingOnWakeUp(
   return res;
 }
 
-function unavailableMessage(status: number, fallback: string): string {
+function unavailableMessage(
+  status: number,
+  fallback: string,
+  language: Language
+): string {
   return status >= 500
-    ? `The server was briefly unavailable (${status}) — try again in a moment.`
+    ? translations[language].serverUnavailable.replace('{status}', String(status))
     : fallback;
+}
+
+function localizeServerError(message: string, language: Language): string {
+  if (language === 'en') return message;
+  const t = translations[language];
+  const retry = message.match(/Try again in (\d+)s\.$/);
+  if (retry && message.startsWith('Easy there')) {
+    return t.errorTooManyRequests.replace('{seconds}', retry[1]);
+  }
+  const known: Record<string, string> = {
+    'That does not look like a valid link.': t.errorInvalidLink,
+    'Only http(s) links are supported.': t.errorHttpOnly,
+    'That link points somewhere this app cannot fetch from.': t.errorUnsafeLink,
+    'Paste a video link first.': t.errorMissingLink,
+    'Invalid format id.': t.errorInvalidFormat,
+    'Could not read the media details for that link.': t.errorMediaInfo,
+  };
+  return known[message] ?? `${t.errorDetailsPrefix}${message}`;
 }
 
 export default function Home() {
   const [url, setUrl] = useState('');
+  const [language, setLanguage] = useState<Language>('en');
+  const [languageReady, setLanguageReady] = useState(false);
+  const t = translations[language];
   const [preview, setPreview] = useState<PreviewInfo | null>(null);
   const [mode, setMode] = useState<Mode>('video');
   const [formatId, setFormatId] = useState('best');
@@ -93,6 +120,27 @@ export default function Home() {
   // ("Save Video" puts it straight into Photos instead of Files).
   const [shareFile, setShareFile] = useState<File | null>(null);
   const [canShareFiles, setCanShareFiles] = useState(false);
+
+  useEffect(() => {
+    try {
+      setLanguage(window.localStorage.getItem('reelgrab-language') === 'ckb' ? 'ckb' : 'en');
+    } catch {
+      setLanguage('en');
+    }
+    setLanguageReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!languageReady) return;
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ckb' ? 'rtl' : 'ltr';
+    document.title = t.pageTitle;
+    try {
+      window.localStorage.setItem('reelgrab-language', language);
+    } catch {
+      // Private browsing — the choice just won't persist.
+    }
+  }, [language, languageReady, t.pageTitle]);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -150,11 +198,13 @@ export default function Home() {
         | null;
       if (!res.ok || !data || data.error) {
         throw new Error(
-          data?.error ??
-            unavailableMessage(
-              res.status,
-              `Could not fetch that link (${res.status}).`
-            )
+          data?.error
+            ? localizeServerError(data.error, language)
+            : unavailableMessage(
+                res.status,
+                `${t.resolveFailed} (${res.status}).`,
+                language
+              )
         );
       }
       setPreview(data);
@@ -166,7 +216,7 @@ export default function Home() {
     } finally {
       setResolving(false);
     }
-  }, [url, resolving]);
+  }, [url, resolving, language]);
 
   const handleDownload = useCallback(async () => {
     if (!preview || download.status === 'active') return;
@@ -183,13 +233,14 @@ export default function Home() {
           | { error?: string }
           | null;
         throw new Error(
-          data?.error ??
-            unavailableMessage(res.status, `Download failed (${res.status}).`)
+          data?.error
+            ? localizeServerError(data.error, language)
+            : unavailableMessage(res.status, `${t.downloadFailed} (${res.status}).`, language)
         );
       }
       const reader = res.body?.getReader();
       if (!reader) {
-        throw new Error('This browser does not support streaming downloads.');
+        throw new Error(t.unsupportedStreaming);
       }
 
       const chunks: Uint8Array[] = [];
@@ -204,7 +255,7 @@ export default function Home() {
         }
       }
       if (received === 0) {
-        throw new Error('The download came back empty — try again shortly.');
+        throw new Error(t.emptyDownload);
       }
 
       const blob = new Blob(chunks as BlobPart[], {
@@ -231,7 +282,7 @@ export default function Home() {
       setError((err as Error).message);
       setDownload({ status: 'idle' });
     }
-  }, [preview, download.status, url, mode, formatId, canShareFiles]);
+  }, [preview, download.status, url, mode, formatId, canShareFiles, language]);
 
   const handleSaveToPhotos = useCallback(async () => {
     if (!shareFile) return;
@@ -243,205 +294,254 @@ export default function Home() {
   }, [shareFile]);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-12">
-      <header className="mb-8 text-center">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-rose-500 text-2xl shadow-lg shadow-fuchsia-500/25">
-          ▶
-        </div>
-        <h1 className="text-2xl font-semibold tracking-tight">ReelGrab</h1>
-        <p className="mt-1 text-sm text-neutral-400">
-          Paste a link — grab the video, or just the audio.
-        </p>
-      </header>
-
-      <section className="rounded-3xl border border-neutral-800 bg-neutral-900/60 p-4">
-        <div className="flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3 focus-within:border-fuchsia-500/60">
-          <input
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void handleResolve();
-            }}
-            placeholder="TikTok, Reels or Shorts link…"
-            inputMode="url"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-500"
-          />
-          <button
-            onClick={handlePaste}
-            className="shrink-0 rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-medium text-neutral-300 active:bg-neutral-700"
-          >
-            Paste
-          </button>
-        </div>
-
-        <p className="mt-3 text-xs text-neutral-500">
-          {platform ? (
-            <span className="inline-flex items-center rounded-full bg-neutral-800 px-2 py-0.5 text-neutral-300">
-              {platform}
+    <main className="min-h-dvh bg-[#f5f4f0] text-[#22231f] dark:bg-[#111210] dark:text-[#f2f1ec]">
+      <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-5 pb-8 sm:px-8">
+        <header className="flex items-center justify-between border-b border-black/[0.08] py-5 dark:border-white/[0.09]">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-[15px] bg-[#f05a3c] text-white">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                <path d="M8 5.8c0-.78.86-1.26 1.53-.86l9.02 5.4a1 1 0 0 1 0 1.72l-9.02 5.4A1 1 0 0 1 8 16.6V5.8Z" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-[15px] font-extrabold tracking-[0.12em]">REELGRAB</p>
+              <p className="mt-0.5 text-[9px] font-semibold tracking-[0.2em] text-neutral-500 dark:text-neutral-400">{t.brandTagline}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-2 text-[11px] font-medium text-neutral-500 sm:inline-flex dark:text-neutral-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {t.freeToUse}
             </span>
-          ) : (
-            'Supports TikTok · Instagram Reels · YouTube Shorts'
-          )}
-        </p>
+            <button
+              type="button"
+              onClick={() => setLanguage((current) => current === 'en' ? 'ckb' : 'en')}
+              aria-label={language === 'en' ? t.switchToSorani : t.switchToEnglish}
+              title={language === 'en' ? t.switchToSorani : t.switchToEnglish}
+              dir="auto"
+              className="h-11 rounded-full border border-black/10 bg-white px-3 text-xs font-bold text-neutral-700 shadow-sm transition hover:bg-neutral-50 active:scale-95 dark:border-white/10 dark:bg-[#20211e] dark:text-neutral-200 dark:hover:bg-[#292a26]"
+            >
+              {t.languageButton}
+            </button>
+            <ThemeToggle language={language} />
+          </div>
+        </header>
 
-        <button
-          onClick={handleResolve}
-          disabled={!url.trim() || resolving}
-          className="mt-4 w-full rounded-2xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-rose-500 py-3 text-sm font-semibold text-white shadow-lg shadow-fuchsia-500/20 disabled:opacity-40"
-        >
-          {resolving ? 'Fetching preview…' : 'Fetch preview'}
-        </button>
-      </section>
+        <div className="grid flex-1 gap-8 py-9 md:gap-12 md:py-14 lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,0.92fr)] lg:items-start">
+          <section>
+            <h1 className="max-w-xl text-[42px] font-semibold leading-[0.99] tracking-[-0.055em] sm:text-6xl">
+              {t.headlineFirst}
+              <br />
+              <span className="text-[#f05a3c]">{t.headlineSecond}</span>
+            </h1>
+            <p className="mt-5 max-w-lg text-[15px] leading-6 text-neutral-600 dark:text-neutral-400">
+              {t.introduction}
+            </p>
 
-      {error && (
-        <p className="mt-4 rounded-2xl border border-rose-900/60 bg-rose-950/40 px-4 py-3 text-xs text-rose-300">
-          {error}
-        </p>
-      )}
-
-      {preview && (
-        <section className="mt-6 rounded-3xl border border-neutral-800 bg-neutral-900/60 p-4">
-          <div className="relative overflow-hidden rounded-2xl bg-neutral-950">
-            {preview.thumbnail ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={preview.thumbnail}
-                alt=""
-                className="aspect-video w-full object-cover"
-              />
-            ) : (
-              <div className="flex aspect-video w-full items-center justify-center text-3xl text-neutral-700">
-                ▶
+            <section className="mt-8 rounded-[26px] border border-black/[0.08] bg-white p-4 shadow-[0_12px_35px_rgba(30,30,25,0.045)] sm:p-5 dark:border-white/[0.09] dark:bg-[#1a1b18] dark:shadow-none">
+              <label htmlFor="media-url" className="mb-2 block text-[10px] font-bold tracking-[0.16em] text-neutral-500 dark:text-neutral-400">
+                {t.videoLink}
+              </label>
+              <div className="flex items-center gap-2 rounded-[17px] border border-black/[0.09] bg-[#f8f8f6] px-3 py-2.5 transition focus-within:border-[#f05a3c] focus-within:ring-2 focus-within:ring-[#f05a3c]/10 dark:border-white/[0.1] dark:bg-[#131411]">
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="ml-1 h-[18px] w-[18px] shrink-0 text-neutral-400" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M10 13.5a4.5 4.5 0 0 0 6.36 0l3-3A4.5 4.5 0 0 0 13 4.14l-1.72 1.72" />
+                  <path d="M14 10.5a4.5 4.5 0 0 0-6.36 0l-3 3A4.5 4.5 0 0 0 11 19.86l1.72-1.72" />
+                </svg>
+                <input
+                  id="media-url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void handleResolve();
+                  }}
+                  placeholder={t.urlPlaceholder}
+                  dir="ltr"
+                  inputMode="url"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="min-w-0 flex-1 bg-transparent py-1 text-[13px] outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500"
+                />
+                <button
+                  type="button"
+                  onClick={handlePaste}
+                  className="shrink-0 rounded-xl border border-black/[0.07] bg-white px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50 active:scale-[0.98] dark:border-white/[0.08] dark:bg-[#22231f] dark:text-neutral-200 dark:hover:bg-[#2a2b26]"
+                >
+                  {t.paste}
+                </button>
               </div>
-            )}
-            <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-medium">
-              {formatDuration(preview.duration)}
-            </span>
-          </div>
-          <h2 className="mt-3 line-clamp-2 text-sm font-medium leading-5">
-            {preview.title}
-          </h2>
-          {preview.uploader && (
-            <p className="mt-0.5 text-xs text-neutral-500">{preview.uploader}</p>
-          )}
-
-          <div className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-neutral-950 p-1">
-            {(['video', 'audio'] as Mode[]).map((m) => (
+              <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <span className="mr-1">{platform ? t.detectedSource : t.worksWith}</span>
+                {platform ? (
+                  <span className="rounded-full bg-[#f05a3c]/10 px-2.5 py-1 font-semibold text-[#bd412b] dark:text-[#ff9a81]">{platform}</span>
+                ) : (
+                  <>
+                    <span className="rounded-full bg-black/[0.045] px-2.5 py-1 font-medium text-neutral-700 dark:bg-white/[0.07] dark:text-neutral-300">TikTok</span>
+                    <span className="rounded-full bg-black/[0.045] px-2.5 py-1 font-medium text-neutral-700 dark:bg-white/[0.07] dark:text-neutral-300">Instagram</span>
+                    <span className="rounded-full bg-black/[0.045] px-2.5 py-1 font-medium text-neutral-700 dark:bg-white/[0.07] dark:text-neutral-300">YouTube</span>
+                  </>
+                )}
+              </div>
               <button
-                key={m}
-                onClick={() => {
-                  setMode(m);
-                  setShareFile(null);
-                }}
-                className={`rounded-xl py-2 text-xs font-semibold transition ${
-                  mode === m ? 'bg-neutral-800 text-white' : 'text-neutral-400'
-                }`}
+                onClick={handleResolve}
+                disabled={!url.trim() || resolving}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[#f05a3c] px-4 py-3.5 text-[13px] font-bold text-white transition hover:bg-[#dc4b30] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {m === 'video' ? 'Video · MP4' : 'Audio · MP3'}
+                {resolving ? (
+                  <>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 animate-spin" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <circle cx="12" cy="12" r="9" className="opacity-30" />
+                      <path d="M21 12a9 9 0 0 0-9-9" />
+                    </svg>
+                    {t.fetchingPreview}
+                  </>
+                ) : (
+                  <>
+                    {t.getPreview}
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 ${language === 'ckb' ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 12h14m-6-6 6 6-6 6" />
+                    </svg>
+                  </>
+                )}
               </button>
-            ))}
-          </div>
+            </section>
 
-          {mode === 'video' ? (
-            <label className="mt-3 block">
-              <span className="text-xs text-neutral-500">Quality</span>
-              <select
-                value={formatId}
-                onChange={(e) => setFormatId(e.target.value)}
-                className="mt-1 w-full appearance-none rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3 text-sm outline-none"
-              >
-                {preview.formats.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.label}
-                    {f.filesize ? ` · ${formatBytes(f.filesize)}` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="mt-3 rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3 text-xs text-neutral-400">
-              Extracted as MP3 at the best available quality.
-            </p>
-          )}
-
-          <button
-            onClick={handleDownload}
-            disabled={download.status === 'active'}
-            className="mt-4 w-full rounded-2xl bg-white py-3 text-sm font-semibold text-neutral-950 active:bg-neutral-300 disabled:opacity-40"
-          >
-            {download.status === 'active'
-              ? `Downloading · ${(download.received / (1024 * 1024)).toFixed(1)} MB`
-              : mode === 'video'
-                ? 'Download MP4'
-                : 'Download MP3'}
-          </button>
-          {download.status === 'done' && (
-            <p className="mt-2 text-center text-xs text-emerald-400">
-              Downloaded — check your downloads.
-            </p>
-          )}
-          {shareFile && (
-            <>
-              <button
-                onClick={handleSaveToPhotos}
-                className="mt-3 w-full rounded-2xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-rose-500 py-3 text-sm font-semibold text-white active:opacity-80"
-              >
-                Save to Photos
-              </button>
-              <p className="mt-2 text-center text-[11px] leading-4 text-neutral-500">
-                Opens the share sheet — tap Save Video to put it in Photos.
+            {error && (
+              <p role="alert" className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] leading-5 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                {error}
               </p>
-            </>
-          )}
-        </section>
-      )}
+            )}
 
-      {origin && (
-        <section className="mt-6 rounded-3xl border border-neutral-800 bg-neutral-900/60 p-4">
-          <h2 className="text-sm font-semibold">Save from the Share Sheet</h2>
-          <p className="mt-1 text-xs text-neutral-400">
-            Add ReelGrab to Shortcuts once — then share any TikTok or Reel and
-            tap ReelGrab to save it straight to Photos.
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <a
-              href={`${origin}/api/shortcut/reelgrab-video.shortcut?mode=video`}
-              download="ReelGrab Video.shortcut"
-              className="rounded-2xl bg-neutral-800 py-2.5 text-center text-xs font-semibold active:bg-neutral-700"
-            >
-              Add Video Shortcut
-            </a>
-            <a
-              href={`${origin}/api/shortcut/reelgrab-audio.shortcut?mode=audio`}
-              download="ReelGrab Audio.shortcut"
-              className="rounded-2xl bg-neutral-800 py-2.5 text-center text-xs font-semibold active:bg-neutral-700"
-            >
-              Add Audio Shortcut
-            </a>
-          </div>
-          <p className="mt-2 text-[11px] leading-4 text-neutral-500">
-            Downloads a signed shortcut file. Open it from your downloads, tap
-            Add Shortcut, and ReelGrab appears in the share sheet. If nothing
-            downloads, open this page in Safari.
-          </p>
-          {isPrivatePreview && (
-            <p className="mt-2 rounded-2xl border border-amber-900/60 bg-amber-950/30 px-3 py-2 text-[11px] leading-4 text-amber-300">
-              You are on the private preview link, which only your FreeMilk
-              account can open — a shortcut saved from here cannot reach it.
-              Publish the app (Project Details → Publish) or deploy to Vercel,
-              then add the shortcut from that public page.
+            <p className="mt-4 flex items-start gap-2 text-[11px] leading-5 text-neutral-500 dark:text-neutral-500">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3 4.5 6v5.5c0 4.4 3.2 7.6 7.5 9.5 4.3-1.9 7.5-5.1 7.5-9.5V6L12 3Z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              {t.permissionNotice}
             </p>
-          )}
-        </section>
-      )}
+          </section>
 
-      <footer className="mt-auto pt-10 text-center text-[11px] leading-4 text-neutral-600">
-        For personal use only. No accounts, no ads — everything runs on free
-        hosting.
-      </footer>
+          <aside className="space-y-4">
+            {preview ? (
+              <section className="overflow-hidden rounded-[26px] border border-black/[0.08] bg-white p-4 shadow-[0_12px_35px_rgba(30,30,25,0.045)] sm:p-5 dark:border-white/[0.09] dark:bg-[#1a1b18] dark:shadow-none">
+                <div className="mb-4 flex items-center justify-between">
+                  <p className="text-[10px] font-bold tracking-[0.16em] text-neutral-500 dark:text-neutral-400">{t.yourPreview}</p>
+                  {platform && <span className="rounded-full bg-[#f05a3c]/10 px-2.5 py-1 text-[10px] font-semibold text-[#bd412b] dark:text-[#ff9a81]">{platform}</span>}
+                </div>
+                <div className="relative overflow-hidden rounded-[18px] bg-[#eeede9] dark:bg-[#111210]">
+                  {preview.thumbnail ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={preview.thumbnail} alt="" className="aspect-video w-full object-cover" />
+                  ) : (
+                    <div className="flex aspect-video w-full items-center justify-center text-[#f05a3c]">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white/90 shadow-sm dark:bg-white/10">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" className="ml-0.5 h-6 w-6" fill="currentColor"><path d="M8 5.8c0-.78.86-1.26 1.53-.86l9.02 5.4a1 1 0 0 1 0 1.72l-9.02 5.4A1 1 0 0 1 8 16.6V5.8Z" /></svg>
+                      </div>
+                    </div>
+                  )}
+                  <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/75 px-2 py-1 text-[11px] font-semibold text-white">{formatDuration(preview.duration)}</span>
+                </div>
+                <h2 className="mt-4 line-clamp-2 text-[15px] font-semibold leading-5 tracking-[-0.02em]">{preview.title}</h2>
+                {preview.uploader && <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{preview.uploader}</p>}
+
+                <div className="mt-5 grid grid-cols-2 gap-1 rounded-[15px] bg-[#f1f0ec] p-1 dark:bg-[#111210]">
+                  {(['video', 'audio'] as Mode[]).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => {
+                        setMode(m);
+                        setShareFile(null);
+                      }}
+                      className={`rounded-xl py-2.5 text-xs font-semibold transition ${mode === m ? 'bg-white text-neutral-900 shadow-sm dark:bg-[#30312c] dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-white'}`}
+                    >
+                      {m === 'video' ? 'Video · MP4' : 'Audio · MP3'}
+                    </button>
+                  ))}
+                </div>
+
+                {mode === 'video' ? (
+                  <label className="mt-4 block">
+                    <span className="text-[10px] font-bold tracking-[0.14em] text-neutral-500 dark:text-neutral-400">{t.quality}</span>
+                    <select
+                      value={formatId}
+                      onChange={(e) => setFormatId(e.target.value)}
+                      className="mt-2 w-full appearance-none rounded-[15px] border border-black/[0.09] bg-[#f8f8f6] px-4 py-3 text-[13px] outline-none transition focus:border-[#f05a3c] dark:border-white/[0.1] dark:bg-[#131411]"
+                    >
+                      {preview.formats.map((f) => (
+                        <option key={f.id} value={f.id}>{f.label}{f.filesize ? ` · ${formatBytes(f.filesize)}` : ''}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <p className="mt-4 rounded-[15px] border border-black/[0.07] bg-[#f8f8f6] px-4 py-3 text-xs leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-[#131411] dark:text-neutral-400">
+                    {t.mp3Note}
+                  </p>
+                )}
+
+                <button
+                  onClick={handleDownload}
+                  disabled={download.status === 'active'}
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-[15px] bg-[#22231f] px-4 py-3.5 text-[13px] font-bold text-white transition hover:bg-black active:scale-[0.99] disabled:cursor-wait disabled:opacity-60 dark:bg-[#f2f1ec] dark:text-[#22231f] dark:hover:bg-white"
+                >
+                  {download.status === 'active' ? `${t.downloading} · ${(download.received / (1024 * 1024)).toFixed(1)} MB` : mode === 'video' ? t.downloadMp4 : t.downloadMp3}
+                  {download.status !== 'active' && (
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3" /></svg>
+                  )}
+                </button>
+                {download.status === 'done' && <p className="mt-3 text-center text-xs font-medium text-emerald-700 dark:text-emerald-400">{t.downloadReady}</p>}
+                {shareFile && (
+                  <>
+                    <button onClick={handleSaveToPhotos} className="mt-3 w-full rounded-[15px] border border-[#f05a3c]/30 bg-[#f05a3c]/[0.08] py-3 text-[13px] font-bold text-[#bd412b] transition hover:bg-[#f05a3c]/[0.13] dark:text-[#ff9a81]">{t.savePhotos}</button>
+                    <p className="mt-2 text-center text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">{t.shareSheetSaveNote}</p>
+                  </>
+                )}
+              </section>
+            ) : (
+              <section className="rounded-[26px] bg-[#23241f] p-5 text-white sm:p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[10px] font-bold tracking-[0.16em] text-white/55">{t.shortcutSetup}</p>
+                    <h2 className="mt-2 text-xl font-semibold leading-6 tracking-[-0.03em]">{t.addToShareSheet}</h2>
+                  </div>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#f05a3c]">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4" /></svg>
+                  </div>
+                </div>
+                <p className="mt-2 text-[13px] leading-5 text-white/60">{t.shortcutIntro}</p>
+
+                <div className="mt-5 space-y-2.5">
+                  {[
+                    ['01', t.shortcutStep1],
+                    ['02', t.shortcutStep2],
+                    ['03', t.shortcutStep3],
+                  ].map(([number, label]) => (
+                    <div key={number} className="flex items-center gap-3 rounded-[14px] border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f05a3c] font-mono text-[9px] font-bold text-white">{number}</span>
+                      <span className="text-[11px] font-medium leading-4 text-white/85">{label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <a href="/api/shortcut/reelgrab-video.shortcut?mode=video" download="ReelGrab Video.shortcut" className="rounded-[14px] bg-[#f05a3c] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-[#dc4b30]">{t.videoShortcut}</a>
+                  <a href="/api/shortcut/reelgrab-audio.shortcut?mode=audio" download="ReelGrab Audio.shortcut" className="rounded-[14px] border border-white/20 bg-white/[0.05] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-white/10">{t.audioShortcut}</a>
+                </div>
+                <p className="mt-3 text-[10px] leading-4 text-white/45">{t.safariInstructions}</p>
+                {isPrivatePreview && (
+                  <p className="mt-3 rounded-[14px] border border-amber-300/30 bg-amber-400/10 px-3 py-2.5 text-[11px] leading-4 text-amber-200">
+                    {t.privatePreviewNotice}
+                  </p>
+                )}
+              </section>
+            )}
+          </aside>
+        </div>
+
+        <footer className="flex flex-col gap-2 border-t border-black/[0.08] pt-4 text-[10px] text-neutral-500 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.09] dark:text-neutral-500">
+          <span>{t.footerPersonal}</span>
+          <span className="font-semibold tracking-[0.12em]">{t.footerNoAds}</span>
+        </footer>
+      </div>
     </main>
   );
 }
