@@ -78,7 +78,18 @@ export function buildShortcutWorkflow(
       // The first action takes the shortcut input, i.e. the shared link.
       // Encoding it keeps `&` inside the link from breaking our query.
       WFWorkflowActionIdentifier: 'is.workflow.actions.urlencode',
-      WFWorkflowActionParameters: { UUID: encodeUuid },
+      WFWorkflowActionParameters: {
+        UUID: encodeUuid,
+        WFInput: {
+          WFSerializationType: 'WFTextTokenString',
+          Value: {
+            attachmentsByRange: {
+              '{0, 1}': { Type: 'ExtensionInput' },
+            },
+            string: OBJECT,
+          },
+        },
+      },
     },
     {
       WFWorkflowActionIdentifier: 'is.workflow.actions.downloadurl',
@@ -140,6 +151,7 @@ export function buildShortcutWorkflow(
     WFWorkflowActions: actions,
     WFWorkflowClientRelease: '3.0',
     WFWorkflowClientVersion: '2700.0.4',
+    WFWorkflowHasShortcutInputVariables: true,
     WFWorkflowHasOutputFallback: false,
     WFWorkflowMinimumClientVersionString: '900',
     WFWorkflowMinimumClientVersion: 900,
@@ -153,7 +165,7 @@ export function buildShortcutWorkflow(
     WFWorkflowTypes: ['ActionExtension'],
     WFWorkflowInputContentItemClasses: [
       'WFURLContentItem',
-      'WFTextContentItem',
+      'WFStringContentItem',
     ],
   };
 }
