@@ -359,7 +359,7 @@ export class ShortcutSigningError extends Error {}
 const SIGN_JSON_ENDPOINT = 'https://sign.shortcuty.app/sign';
 
 const SIGN_HEADERS: Record<string, string> = {
-  'User-Agent': 'ReelGrab/1.0 (https://github.com/Ahmed-ab96/ReelGrab)',
+  'User-Agent': 'KDown/1.0 (https://github.com/Ahmed-ab96/ReelGrab)',
   Accept: 'application/octet-stream, application/json;q=0.9, */*;q=0.8',
 };
 
@@ -438,7 +438,7 @@ export async function getSignedShortcut(
 
   let pending = inFlight.get(key);
   if (!pending) {
-    const filename = `ReelGrab ${mode === 'video' ? 'Video' : 'Audio'}.shortcut`;
+    const filename = `${APP_NAME} ${mode === 'video' ? 'Video' : 'Audio'}.shortcut`;
     pending = signOnce(buildShortcutPlist(baseUrl, mode), filename)
       .then((bytes) => {
         signedCache.set(key, { bytes, at: Date.now() });
@@ -472,7 +472,7 @@ export async function serveShortcutFile(request: Request): Promise<Response> {
     return Response.json(
       {
         error:
-          'Shortcuts cannot access private FreeMilk previews. Publish ReelGrab and install a new shortcut from its public URL.',
+          'Shortcuts cannot access private FreeMilk previews. Publish KDown and install a new shortcut from its public URL.',
       },
       { status: 409 }
     );

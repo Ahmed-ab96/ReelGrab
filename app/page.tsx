@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { mediaFilename } from '@/lib/filename';
+import { APP_NAME } from '@/lib/app-config';
 import ThemeToggle from './theme-toggle';
 import { translations, type Language } from './translations';
 
@@ -388,7 +389,7 @@ export default function Home() {
               </svg>
             </div>
             <div>
-              <p className="text-[15px] font-extrabold tracking-[0.12em]">REELGRAB</p>
+              <p className="text-[15px] font-extrabold tracking-[0.12em]">{APP_NAME}</p>
               <p className="mt-0.5 text-[9px] font-semibold tracking-[0.2em] text-neutral-500 dark:text-neutral-400">{t.brandTagline}</p>
             </div>
           </div>
@@ -682,8 +683,8 @@ export default function Home() {
                 ) : (
                   <>
                     <div className="mt-4 grid grid-cols-2 gap-2">
-                      <a href="/api/shortcut/reelgrab-video.shortcut?mode=video" download="ReelGrab Video.shortcut" className="rounded-[14px] bg-[#f05a3c] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-[#dc4b30]">{t.videoShortcut}</a>
-                      <a href="/api/shortcut/reelgrab-audio.shortcut?mode=audio" download="ReelGrab Audio.shortcut" className="rounded-[14px] border border-white/20 bg-white/[0.05] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-white/10">{t.audioShortcut}</a>
+                      <a href="/api/shortcut/reelgrab-video.shortcut?mode=video" download={`${APP_NAME} Video.shortcut`} className="rounded-[14px] bg-[#f05a3c] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-[#dc4b30]">{t.videoShortcut}</a>
+                      <a href="/api/shortcut/reelgrab-audio.shortcut?mode=audio" download={`${APP_NAME} Audio.shortcut`} className="rounded-[14px] border border-white/20 bg-white/[0.05] px-2 py-3 text-center text-[11px] font-bold text-white transition hover:bg-white/10">{t.audioShortcut}</a>
                     </div>
                     <p className="mt-3 text-[10px] leading-4 text-white/45">{t.safariInstructions}</p>
                     <p className="mt-2 text-[10px] leading-4 text-white/45">{t.photosPermissionNote}</p>
