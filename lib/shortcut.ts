@@ -223,6 +223,7 @@ export function buildShortcutWorkflow(
     actions.push({
       WFWorkflowActionIdentifier: 'is.workflow.actions.documentpicker.save',
       WFWorkflowActionParameters: {
+        // Ask on every run so the user can choose Downloads or another folder.
         WFAskWhereToSave: true,
         WFInput: {
           WFSerializationType: 'WFTextTokenAttachment',
@@ -232,6 +233,13 @@ export function buildShortcutWorkflow(
             OutputUUID: downloadUuid,
           },
         },
+      },
+    });
+    actions.push({
+      WFWorkflowActionIdentifier: 'is.workflow.actions.notification',
+      WFWorkflowActionParameters: {
+        WFNotificationActionTitle: 'ReelGrab Audio',
+        WFNotificationActionBody: 'Audio saved to Files.',
       },
     });
   }

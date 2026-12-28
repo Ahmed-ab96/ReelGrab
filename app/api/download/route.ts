@@ -1,10 +1,15 @@
 import fs from 'fs';
 import { Readable } from 'stream';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
-import { contentDispositionValue, safeFilename } from '@/lib/filename';
+import {
+  contentDispositionValue,
+  mediaFilename,
+  safeFilename,
+  sourceAppName,
+} from '@/lib/filename';
 import { allowRequest } from '@/lib/ratelimit';
 import { assertPublicHttpUrl } from '@/lib/url';
-import { buildMediaFile, startStreamDownload } from '@/lib/ytdlp';
+import { buildMediaFile, resolveInfo, startStreamDownload } from '@/lib/ytdlp';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -127,10 +132,26 @@ export async function GET(request: Request) {
     return Response.json({ error: 'Invalid format id.' }, { status: 400 });
   }
 
+  let downloadTitle = title;
+  if (channel === 'shortcut' && !downloadTitle) {
+    try {
+      downloadTitle = (await resolveInfo(url)).title;
+    } catch (err) {
+      return Response.json(
+        { error: (err as Error).message || 'Could not read the media details for that link.' },
+        { status: 422 }
+      );
+    }
+  }
+
   const ext = mode === 'audio' ? 'mp3' : 'mp4';
   const headers: Record<string, string> = {
     'Content-Type': mode === 'audio' ? 'audio/mpeg' : 'video/mp4',
-    'Content-Disposition': contentDispositionValue(safeFilename(title, ext)),
+    'Content-Disposition': contentDispositionValue(
+      downloadTitle
+        ? mediaFilename(downloadTitle, sourceAppName(url), ext)
+        : safeFilename(sourceAppName(url), ext)
+    ),
     'Cache-Control': 'no-store',
   };
 

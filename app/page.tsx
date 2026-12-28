@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { safeFilename } from '@/lib/filename';
+import { mediaFilename, sourceAppName } from '@/lib/filename';
 import ThemeToggle from './theme-toggle';
 import { translations, type Language } from './translations';
 
@@ -261,8 +261,9 @@ export default function Home() {
       const blob = new Blob(chunks as BlobPart[], {
         type: mode === 'audio' ? 'audio/mpeg' : 'video/mp4',
       });
-      const filename = safeFilename(
+      const filename = mediaFilename(
         preview.title,
+        sourceAppName(url),
         mode === 'audio' ? 'mp3' : 'mp4'
       );
       const link = document.createElement('a');
