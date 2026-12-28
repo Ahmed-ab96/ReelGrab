@@ -322,8 +322,8 @@ export function buildShortcutWorkflow(
     WFWorkflowMinimumClientVersion: 900,
     WFWorkflowName: shortcutName(mode),
     WFWorkflowIcon: {
-      WFWorkflowIconStartColor: 4289379276,
-      WFWorkflowIconGlyphNumber: 59803,
+      WFWorkflowIconStartColor: 4251333119,
+      WFWorkflowIconGlyphNumber: 59508,
     },
     WFWorkflowImportQuestions: [],
     WFWorkflowOutputContentItemClasses: [],
