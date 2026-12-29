@@ -68,6 +68,19 @@ function ensureExecutable(file: string): string {
   if (cached) return cached;
 
   fs.accessSync(file, fs.constants.R_OK); // throws a useful error when missing
+  const isCompressedFfmpeg = path.basename(file).includes('ffmpeg-gz');
+  if (isCompressedFfmpeg) {
+    // The gzip fallback may retain its executable bit in deployment bundles,
+    // but it must always be inflated before it can be launched as ffmpeg.
+    const dir = path.join(os.tmpdir(), 'reelgrab-bin');
+    const target = path.join(dir, 'ffmpeg');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(target, zlib.gunzipSync(fs.readFileSync(file)));
+    fs.chmodSync(target, 0o755);
+    preparedPaths.set(file, target);
+    return target;
+  }
+
   try {
     fs.accessSync(file, fs.constants.X_OK);
     preparedPaths.set(file, file);
@@ -80,12 +93,7 @@ function ensureExecutable(file: string): string {
   const target = path.join(dir, path.basename(file).replace(/\.gz.*$/, ''));
   if (!fs.existsSync(target)) {
     fs.mkdirSync(dir, { recursive: true });
-    if (path.basename(file).includes('ffmpeg-gz')) {
-      // The vendored gzip-compressed ffmpeg fallback is inflated on first use.
-      fs.writeFileSync(target, zlib.gunzipSync(fs.readFileSync(file)));
-    } else {
-      fs.copyFileSync(file, target);
-    }
+    fs.copyFileSync(file, target);
     fs.chmodSync(target, 0o755);
   }
   preparedPaths.set(file, target);
