@@ -3,3 +3,5 @@ node_modules
 .git
 .vercel
 *.tsbuildinfo
+bin/bgutil-ytdlp-pot-provider
+bin/yt-dlp-plugins

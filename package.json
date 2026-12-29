@@ -1,12 +1,12 @@
 {
-  "name": "reelgrab",
+  "name": "kdown",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "postinstall": "node scripts/install-ytdlp.js"
+    "postinstall": "node scripts/install-ytdlp.js && node scripts/install-bgutil.js"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",
