@@ -59,7 +59,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-dvh bg-neutral-50 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
+      <body className="min-h-dvh bg-[#f5f4f0] text-neutral-900 antialiased dark:bg-[#111210] dark:text-neutral-100">
         {children}
       </body>
     </html>

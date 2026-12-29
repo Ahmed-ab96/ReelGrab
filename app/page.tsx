@@ -492,7 +492,7 @@ export default function Home() {
               </button>
             </section>
 
-            {error && (
+            {error && !preview && (
               <p role="alert" className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] leading-5 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
                 {error}
               </p>
@@ -561,6 +561,12 @@ export default function Home() {
                 ) : (
                   <p className="mt-4 rounded-[15px] border border-black/[0.07] bg-[#f8f8f6] px-4 py-3 text-xs leading-5 text-neutral-600 dark:border-white/[0.08] dark:bg-[#131411] dark:text-neutral-400">
                     {t.mp3Note}
+                  </p>
+                )}
+
+                {error && preview && (
+                  <p role="alert" dir="auto" className="mt-3 break-words rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] leading-5 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                    {error}
                   </p>
                 )}
 
