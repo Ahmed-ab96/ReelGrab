@@ -3,6 +3,11 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
+import {
+  acquireYouTubeSlot,
+  withYouTubeSlot,
+  youtubeOptionsFor,
+} from './bgutil-provider';
 
 // ffmpeg-static ships a plain JavaScript entry point without usable TypeScript
 // typings, so resolve it through require instead of a typed import.
@@ -194,7 +199,7 @@ const SIZE_CAP = ON_VERCEL ? '450M' : '24M';
 
 function errorFromStderr(stderr: string): string {
   if (/sign in to confirm|not a bot/i.test(stderr)) {
-    return 'YouTube is asking this server to prove it is not a bot (it blocks some datacenter IPs). TikTok and Instagram keep working; for YouTube, try again later — the block tends to lift and yt-dlp updates usually fix it.';
+    return 'YouTube is blocking this server’s request. KDown now tries a BgUtils PO Token, but tokens cannot bypass every datacenter IP check. Try again later.';
   }
   const lines = stderr.split('\n').filter(Boolean);
   const errorLine = lines.find((line) => line.startsWith('ERROR:'));
@@ -302,50 +307,49 @@ function runCapture(
   });
 }
 
-const YT_BOT_CHECK_PATTERN = /sign in to confirm|not a bot/i;
-
 /** Run `yt-dlp -J` and map the result to what the preview card needs. */
 export async function resolveInfo(url: string): Promise<PreviewInfo> {
-  const bin = await resolveYtDlpBinary();
-  const ffmpeg = resolveFfmpegBinary();
-  const baseArgs = [
-    '-J',
-    '--skip-download',
-    '--ffmpeg-location',
-    ffmpeg,
-    ...COMMON_ARGS,
-    '--',
-    url,
-  ];
-  let { code, stdout, stderr } = await runCapture(bin, baseArgs, 90_000);
-  // YouTube sometimes bot-checks datacenter IPs ("Sign in to confirm you're
-  // not a bot"). A second attempt with different player clients usually
-  // gets through.
-  if ((code !== 0 || !stdout.trim()) && YT_BOT_CHECK_PATTERN.test(stderr)) {
-    ({ code, stdout, stderr } = await runCapture(
-      bin,
-      [
-        '-J',
-        '--skip-download',
-        '--ffmpeg-location',
-        ffmpeg,
-        ...COMMON_ARGS,
-        '--extractor-args',
-        'youtube:player_client=tv,web_embedded',
-        '--',
-        url,
-      ],
-      90_000
-    ));
-  }
-  if (code !== 0 || !stdout.trim()) {
-    throw new Error(errorFromStderr(stderr));
-  }
-  try {
-    return mapInfo(JSON.parse(stdout) as YtDlpInfo);
-  } catch {
-    throw new Error('Could not read the media details for that link.');
-  }
+  return withYouTubeSlot(url, async () => {
+    const bin = await resolveYtDlpBinary();
+    const ffmpeg = resolveFfmpegBinary();
+    const youtubeOptions = youtubeOptionsFor(url);
+    const baseArgs = [
+      '-J',
+      '--skip-download',
+      '--ffmpeg-location',
+      ffmpeg,
+      ...COMMON_ARGS,
+      ...youtubeOptions.args,
+      '--',
+      url,
+    ];
+    let { code, stdout, stderr } = await runCapture(bin, baseArgs, 90_000);
+    // If the PO-token-enabled mweb client fails, retry yt-dlp's legacy clients.
+    if ((code !== 0 || !stdout.trim()) && youtubeOptions.usesProvider) {
+      ({ code, stdout, stderr } = await runCapture(
+        bin,
+        [
+          '-J',
+          '--skip-download',
+          '--ffmpeg-location',
+          ffmpeg,
+          ...COMMON_ARGS,
+          ...youtubeOptions.fallbackArgs,
+          '--',
+          url,
+        ],
+        90_000
+      ));
+    }
+    if (code !== 0 || !stdout.trim()) {
+      throw new Error(errorFromStderr(stderr));
+    }
+    try {
+      return mapInfo(JSON.parse(stdout) as YtDlpInfo);
+    } catch {
+      throw new Error('Could not read the media details for that link.');
+    }
+  });
 }
 
 /**
@@ -358,22 +362,33 @@ export async function startStreamDownload(
   url: string,
   format?: string
 ): Promise<ChildProcessWithoutNullStreams> {
-  const bin = await resolveYtDlpBinary();
-  const ffmpeg = resolveFfmpegBinary();
-  const args: string[] = [
-    '--quiet',
-    '--no-progress',
-    '--ffmpeg-location',
-    ffmpeg,
-    ...COMMON_ARGS,
-    '-f',
-    format && format !== 'best' ? format : 'b',
-    '-o',
-    '-',
-    '--',
-    url,
-  ];
-  return spawn(bin, args);
+  const release = await acquireYouTubeSlot(url);
+  try {
+    const bin = await resolveYtDlpBinary();
+    const ffmpeg = resolveFfmpegBinary();
+    const youtubeOptions = youtubeOptionsFor(url);
+    const args: string[] = [
+      '--quiet',
+      '--no-progress',
+      '--ffmpeg-location',
+      ffmpeg,
+      ...COMMON_ARGS,
+      ...youtubeOptions.args,
+      '-f',
+      format && format !== 'best' ? format : 'b',
+      '-o',
+      '-',
+      '--',
+      url,
+    ];
+    const child = spawn(bin, args);
+    child.once('close', release);
+    child.once('error', release);
+    return child;
+  } catch (err) {
+    release();
+    throw err;
+  }
 }
 
 export type BuiltMedia = {
@@ -411,62 +426,82 @@ export async function buildMediaFile(
 ): Promise<BuiltMedia> {
   const bin = await resolveYtDlpBinary();
   const ffmpeg = resolveFfmpegBinary();
+  const youtubeOptions = youtubeOptionsFor(url);
   const dir = path.join(
     os.tmpdir(),
     `reelgrab-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
   fs.mkdirSync(dir, { recursive: true });
   const outBase = path.join(dir, 'media');
-  const args: string[] = [
-    '--quiet',
-    '--no-progress',
-    '--ffmpeg-location',
-    ffmpeg,
-    ...COMMON_ARGS,
-    '--max-filesize',
-    SIZE_CAP,
-    '-o',
-    `${outBase}.%(ext)s`,
-  ];
-  if (mode === 'audio') {
-    args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0', '-f', 'ba/b');
-  } else {
-    // Merging is the fallback for platforms without combined formats (mainly
-    // YouTube); keep it to 720p so the temp file stays modest.
-    args.push('-f', 'bv*[height<=720]+ba/b', '--merge-output-format', 'mp4');
-  }
-  args.push('--', url);
+  const buildArgs = (extractorArgs: string[]): string[] => {
+    const attemptArgs: string[] = [
+      '--quiet',
+      '--no-progress',
+      '--ffmpeg-location',
+      ffmpeg,
+      ...COMMON_ARGS,
+      ...extractorArgs,
+      '--max-filesize',
+      SIZE_CAP,
+      '-o',
+      `${outBase}.%(ext)s`,
+    ];
+    if (mode === 'audio') {
+      attemptArgs.push('-x', '--audio-format', 'mp3', '--audio-quality', '0', '-f', 'ba/b');
+    } else {
+      // Merging is the fallback for platforms without combined formats (mainly
+      // YouTube); keep it to 720p so the temp file stays modest.
+      attemptArgs.push('-f', 'bv*[height<=720]+ba/b', '--merge-output-format', 'mp4');
+    }
+    attemptArgs.push('--', url);
+    return attemptArgs;
+  };
 
+  const release = await acquireYouTubeSlot(url);
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args);
-    let stderr = '';
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill('SIGKILL');
-    }, 180_000);
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr = (stderr + chunk.toString()).slice(-4_000);
-    });
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      cleanupDir(dir);
-      reject(err);
-    });
-    child.on('close', () => {
-      clearTimeout(timer);
-      if (timedOut) {
+    const runAttempt = (attemptArgs: string[], canFallback: boolean) => {
+      const child = spawn(bin, attemptArgs);
+      let stderr = '';
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        child.kill('SIGKILL');
+      }, 180_000);
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr = (stderr + chunk.toString()).slice(-4_000);
+      });
+      child.on('error', (err) => {
+        clearTimeout(timer);
         cleanupDir(dir);
-        reject(new Error('The download took too long — try a shorter video.'));
-        return;
-      }
-      const filePath = findOutputFile(dir, mode);
-      if (!filePath) {
-        cleanupDir(dir);
-        reject(new Error(errorFromStderr(stderr)));
-        return;
-      }
-      resolve({ filePath, dir });
-    });
+        release();
+        reject(err);
+      });
+      child.on('close', () => {
+        clearTimeout(timer);
+        if (timedOut) {
+          cleanupDir(dir);
+          release();
+          reject(new Error('The download took too long — try a shorter video.'));
+          return;
+        }
+        const filePath = findOutputFile(dir, mode);
+        if (!filePath && canFallback) {
+          cleanupDir(dir);
+          fs.mkdirSync(dir, { recursive: true });
+          runAttempt(buildArgs(youtubeOptions.fallbackArgs), false);
+          return;
+        }
+        if (!filePath) {
+          cleanupDir(dir);
+          release();
+          reject(new Error(errorFromStderr(stderr)));
+          return;
+        }
+        release();
+        resolve({ filePath, dir });
+      });
+    };
+
+    runAttempt(buildArgs(youtubeOptions.args), youtubeOptions.usesProvider);
   });
 }

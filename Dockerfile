@@ -3,16 +3,14 @@ FROM node:22-slim
 WORKDIR /app
 
 # Install dependencies first so Docker's layer cache skips it on code changes.
-# The postinstall script skips the yt-dlp download because bin/yt-dlp is
-# vendored in the repository.
 COPY package.json package-lock.json* ./
-# scripts/ must be present before npm install, because its postinstall hook
-# (which fetches yt-dlp when it is not vendored) runs during install.
 COPY scripts ./scripts
-RUN npm install
+# bin/ is copied with the source below, so defer yt-dlp's postinstall until then.
+RUN REELGRAB_SKIP_YTDLP_INSTALL=1 npm install
 
 COPY . .
-RUN npm run build
+# Refresh yt-dlp and build the app after installing its bundled provider.
+RUN node scripts/install-ytdlp.js && npm run build
 
 ENV PATH="/app/node_modules/.bin:${PATH}"
 ENV NEXT_TELEMETRY_DISABLED=1
