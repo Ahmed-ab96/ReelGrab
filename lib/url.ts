@@ -1,4 +1,12 @@
-const ALLOWED_DOMAINS = ['youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com'];
+const ALLOWED_DOMAINS = [
+  'youtube.com',
+  'youtu.be',
+  'youtube-nocookie.com',
+  'tiktok.com',
+  'instagram.com',
+  'facebook.com',
+  'fb.watch',
+];
 
 function isAllowedHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.$/, '');
@@ -24,7 +32,7 @@ export function assertPublicHttpUrl(raw: string): URL {
     throw new Error('Only http(s) links are supported.');
   }
   if (parsed.username || parsed.password || !isAllowedHost(parsed.hostname)) {
-    throw new Error('Only YouTube, TikTok and Instagram links are supported.');
+    throw new Error('Only YouTube, TikTok, Instagram and Facebook links are supported.');
   }
   return parsed;
 }
