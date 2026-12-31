@@ -95,9 +95,10 @@ export function youtubeOptionsFor(url: string): YouTubeOptions {
     return { args: [], fallbackArgs: [], usesProvider: false };
   }
 
+  // The `tv` client can report ordinary videos as DRM protected, so leave it out.
   const legacyArgs = [
     '--extractor-args',
-    'youtube:player_client=tv,web_embedded',
+    'youtube:player_client=default,-tv,web_embedded',
   ];
   const files = findProviderFiles();
   if (!files) {
