@@ -1,9 +1,25 @@
-const BLOCKED_HOST_PATTERN =
-  /^(localhost|127\.|0\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|\[::1\]$|::1$|f[cd][0-9a-f]{2}:)/i;
+const ALLOWED_DOMAINS = [
+  'youtube.com',
+  'youtu.be',
+  'youtube-nocookie.com',
+  'tiktok.com',
+  'instagram.com',
+  'facebook.com',
+  'fb.watch',
+];
+
+function isAllowedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  return ALLOWED_DOMAINS.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`)
+  );
+}
 
 /**
- * Only http(s) links to public hosts may be handed to yt-dlp, so the functions
- * cannot be pointed at themselves or at internal network addresses.
+ * Only http(s) links to the supported platforms may be handed to yt-dlp, so the
+ * functions cannot be pointed at arbitrary or internal addresses. Pass the
+ * returned URL's `href` to yt-dlp, not the raw input: the two can be parsed
+ * differently.
  */
 export function assertPublicHttpUrl(raw: string): URL {
   let parsed: URL;
@@ -15,8 +31,8 @@ export function assertPublicHttpUrl(raw: string): URL {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Only http(s) links are supported.');
   }
-  if (BLOCKED_HOST_PATTERN.test(parsed.hostname)) {
-    throw new Error('That link points somewhere this app cannot fetch from.');
+  if (parsed.username || parsed.password || !isAllowedHost(parsed.hostname)) {
+    throw new Error('Only YouTube, TikTok, Instagram and Facebook links are supported.');
   }
   return parsed;
 }
