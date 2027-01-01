@@ -95,9 +95,15 @@ export function youtubeOptionsFor(url: string): YouTubeOptions {
     return { args: [], fallbackArgs: [], usesProvider: false };
   }
 
+  // YouTube extraction needs a JavaScript runtime; yt-dlp only enables Deno by
+  // default, so point it at the Node binary running this app.
+  const runtimeArgs = ['--js-runtimes', `node:${process.execPath}`];
+
+  // The `tv` clients can report ordinary videos as DRM protected.
   const legacyArgs = [
+    ...runtimeArgs,
     '--extractor-args',
-    'youtube:player_client=tv,web_embedded',
+    'youtube:player_client=default,web_embedded,-tv,-tv_downgraded',
   ];
   const files = findProviderFiles();
   if (!files) {
@@ -106,6 +112,7 @@ export function youtubeOptionsFor(url: string): YouTubeOptions {
 
   return {
     args: [
+      ...runtimeArgs,
       '--plugin-dirs',
       files.pluginDir,
       '--extractor-args',
