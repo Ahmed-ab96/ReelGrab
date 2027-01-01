@@ -27,8 +27,12 @@ function waitForOutcome(
   child: ChildProcessWithoutNullStreams
 ): Promise<Outcome> {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ kind: 'pending' }), 45_000);
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve({ kind: 'exited' });
+    }, 45_000);
     child.stdout.once('data', (chunk: Buffer) => {
+      child.stdout.pause();
       clearTimeout(timer);
       resolve({ kind: 'data', chunk });
     });
@@ -54,12 +58,11 @@ function childStreamResponse(
       child.stdout.on('data', (chunk: Buffer) => {
         controller.enqueue(new Uint8Array(chunk));
       });
+      child.stdout.resume();
       child.on('close', (code) => {
         try {
-          // A non-zero (or killed) exit means the file is incomplete: abort
-          // the response so the client sees a failed download.
-          if (code === 0) controller.close();
-          else controller.error(new Error('The download failed partway.'));
+          if (code !== 0) controller.error(new Error('Download interrupted. Please retry.'));
+          else controller.close();
         } catch {
           // Stream already closed by the client.
         }
