@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
 import {
+  isYouTubeUrl,
   acquireYouTubeSlot,
   withYouTubeSlot,
   youtubeOptionsFor,
@@ -303,7 +304,42 @@ function runCapture(
 }
 
 /** Run `yt-dlp -J` and map the result to what the preview card needs. */
+async function publicPreview(url: string): Promise<PreviewInfo | null> {
+  const link = new URL(url);
+  const id = link.hostname === 'youtu.be' ? link.pathname.split('/')[1]
+    : link.searchParams.get('v') ?? link.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1];
+  if (!id || !/^[\w-]{11}$/.test(id)) return null;
+  const query = new URLSearchParams({ url: `https://www.youtube.com/watch?v=${id}`, format: 'json' });
+  const res = await fetch(`https://www.youtube.com/oembed?${query}`, { signal: AbortSignal.timeout(5000) });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data.title) return null;
+  return mapInfo({ id, title: data.title, thumbnail: data.thumbnail_url, uploader: data.author_name });
+}
+
+const previews = new Map<string, Promise<PreviewInfo>>();
+
 export async function resolveInfo(url: string): Promise<PreviewInfo> {
+  if (!isYouTubeUrl(url)) return extractInfo(url);
+  const existing = previews.get(url);
+  if (existing) return existing;
+  const pending = extractInfo(url).catch(async (err) => {
+    const preview = await publicPreview(url).catch(() => null);
+    if (preview) return preview;
+    throw err;
+  });
+  previews.set(url, pending);
+  try {
+    const info = await pending;
+    setTimeout(() => previews.delete(url), 60_000);
+    return info;
+  } catch (err) {
+    previews.delete(url);
+    throw err;
+  }
+}
+
+async function extractInfo(url: string): Promise<PreviewInfo> {
   return withYouTubeSlot(url, async () => {
     const bin = await resolveYtDlpBinary();
     const ffmpeg = resolveFfmpegBinary();
