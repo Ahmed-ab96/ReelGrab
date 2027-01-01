@@ -185,6 +185,10 @@ const COMMON_ARGS = [
   '15',
   '--retries',
   '3',
+  // YouTube extraction needs a JavaScript runtime; yt-dlp only enables Deno by
+  // default, so point it at the Node binary running this app.
+  '--js-runtimes',
+  `node:${process.execPath}`,
 ];
 
 // Temp files are written to the hosting instance's memory-backed /tmp, so
@@ -297,6 +301,7 @@ function runCapture(
       reject(err);
     });
     child.on('close', (code) => {
+      console.log('yt-dlp exit', code, child.signalCode, stderr.slice(-2000));
       clearTimeout(timer);
       resolve({ code, stdout, stderr });
     });

@@ -159,4 +159,4 @@ and redeploy (or just delete it and let `postinstall` fetch the latest).
 - **Long videos time out** — keep to Shorts/Reels-length clips; the scope of
   this app is short-form video.
 
-Personal use only — respect the platforms' terms and creators' rights .
+Personal use only — respect the platforms' terms and creators'  rights.

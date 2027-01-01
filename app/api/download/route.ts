@@ -105,7 +105,7 @@ function fileResponse(
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const url = (searchParams.get('url') ?? '').trim();
+  let url = (searchParams.get('url') ?? '').trim();
   const mode = searchParams.get('mode') === 'audio' ? 'audio' : 'video';
   const format = searchParams.get('format') ?? undefined;
   const title = searchParams.get('title') ?? '';
@@ -126,7 +126,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    assertPublicHttpUrl(url);
+    url = assertPublicHttpUrl(url).href;
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 400 });
   }
