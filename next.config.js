@@ -6,6 +6,7 @@ const nextConfig = {
     outputFileTracingIncludes: {
       '/api/resolve': [
         './bin/yt-dlp',
+        './bin/ffmpeg-gz',
         './bin/yt-dlp-plugins/**',
         './bin/bgutil-ytdlp-pot-provider/server/build/**',
         './bin/bgutil-ytdlp-pot-provider/server/node_modules/**',
@@ -14,6 +15,7 @@ const nextConfig = {
       ],
       '/api/download': [
         './bin/yt-dlp',
+        './bin/ffmpeg-gz',
         './bin/yt-dlp-plugins/**',
         './bin/bgutil-ytdlp-pot-provider/server/build/**',
         './bin/bgutil-ytdlp-pot-provider/server/node_modules/**',
